@@ -126,8 +126,8 @@ export default function Contact() {
     {
       q: isRTL ? 'ما هي طرق الدفع المتاحة؟' : 'What payment methods are available?',
       a: isRTL
-        ? 'المتاح حاليًا: الدفع عند الاستلام، التحويل البنكي مع إرسال الإيصال، أو شبكة مع المندوب. الدفع الإلكتروني مجهز للربط وسيتم تفعيله بمجرد استلام بيانات حساب شركة المدفوعات ومفاتيح الإنتاج وإعداد رابط التحقق.'
-        : 'Currently available: cash on delivery, bank transfer with receipt confirmation, or a card machine with the driver. Online payment is prepared for integration and will be enabled after receiving the provider account, production keys, and verification callback details.',
+        ? 'المتاح: الدفع عند الاستلام، التحويل البنكي مع إرسال الإيصال، شبكة مع المندوب، أو الدفع الإلكتروني الآمن عبر صفحة Network International. وسائل الدفع الظاهرة تعتمد على ما تم تفعيله في بوابة الدفع.'
+        : 'Available: cash on delivery, bank transfer with receipt confirmation, the driver’s card machine, or secure online payment through Network International. Displayed payment methods depend on the gateway activation.',
     },
     {
       q: isRTL ? 'هل يوجد حد أدنى للطلب؟' : 'Is there a minimum order?',

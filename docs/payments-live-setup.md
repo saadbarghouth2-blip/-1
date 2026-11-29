@@ -1,34 +1,23 @@
-# تفعيل الدفع الحقيقي
+# تفعيل الدفع الإلكتروني الحقيقي — N-Genius Online
 
-الموقع يستخدم Moyasar للدفع. فيزا وماستركارد ومدى تظهر من طريقة `creditcard`، وأبل باي تظهر من `applepay`.
+متجر ريق يستخدم **N-Genius Online من Network International** عبر Hosted Payment Page. لا تدخل بيانات البطاقة إلى الموقع؛ تتم عملية الدفع والتحقق الثلاثي داخل بوابة الدفع نفسها.
 
-## المطلوب من صاحب الموقع
+## مسار الدفع
 
-1. إنشاء أو تفعيل حساب تاجر في Moyasar.
-2. تفعيل وسائل الدفع المطلوبة داخل لوحة Moyasar:
-   - Mada
-   - Visa
-   - Mastercard
-   - Apple Pay
-3. نسخ مفتاح الإنتاج العام من Moyasar، ويبدأ عادة بـ `pk_live_`.
-4. إضافة المفتاح في Netlify كمتغير بيئة:
+1. يختار العميل «دفع إلكتروني آمن» من صفحة إتمام الطلب.
+2. يُسجَّل الطلب كسجل جديد فقط، دون تعديل أي طلب أو مبيعات قائمة.
+3. تنشئ Supabase Edge Function جلسة دفع ثم تحوّل العميل إلى صفحة N-Genius المؤمنة.
+4. يرسل N-Genius Webhook للخادم؛ الخادم يتحقق من الـHeader السري والمبلغ والعملة قبل عرض حالة «مدفوع».
+5. يبقى سجل الدفع append-only، وترسل فاتورة واتساب بعد تأكيد عملية الدفع.
 
-```env
-VITE_MOYASAR_PUBLIC_KEY=pk_live_...
-```
+## الإعداد المطلوب
 
-5. عمل Deploy جديد في Netlify بعد حفظ المتغير.
+اتبع التعليمات التفصيلية في [ngenius-live-setup-ar.md](./ngenius-live-setup-ar.md). المطلوب من حساب التاجر:
 
-## روابط الرجوع
+- Service Account API Key
+- Outlet Reference
+- تفعيل Mada وVisa وMastercard وApple Pay حسب العقد
+- إعداد Webhook مع Header سري داخل Merchant Portal
+- نشر دالتي `ngenius-create-payment` و`ngenius-webhook` في Supabase
 
-استخدم رابط الموقع الحقيقي كـ callback/redirect في إعدادات Moyasar عند الحاجة:
-
-```text
-https://xn--wgb8axa.com/checkout
-```
-
-## ملاحظات مهمة
-
-- لا تستخدم مفاتيح test في الإنتاج. الكود يمنع `pk_test_` في build الإنتاج.
-- لا تضع secret keys في واجهة الموقع أو Netlify frontend variables.
-- Apple Pay يحتاج أن يكون مفعلًا من Moyasar وقد يتطلب تحقق الدومين من طرف مزود الدفع.
+لا تضف المفتاح السري في `VITE_*` أو GitHub أو أي متغير متاح للمتصفح.

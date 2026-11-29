@@ -7,6 +7,7 @@ import {
   type CatalogGroupId,
 } from '../data/products';
 import { getSupabaseClient, getSupabaseConfigError, isSupabaseConfigured } from '../lib/supabase';
+import type { CityDeliveryRule } from '../lib/cityDelivery';
 
 export const PRODUCT_ADMIN_EMAIL = 'saadsaad50begiseralex6@gmail.com';
 export const PRODUCT_IMAGE_BUCKET = 'product-images';
@@ -60,6 +61,20 @@ export type ProductInput = {
   catalogOrder: number;
   imageType?: Product['imageType'];
   imageFit?: Product['imageFit'];
+  cityDeliveryRules?: CityDeliveryRule[];
+};
+
+type CityDeliveryRuleRow = {
+  product_id: string;
+  city_id: CityDeliveryRule['cityId'];
+  is_available: boolean;
+  delivery_mode: CityDeliveryRule['deliveryMode'];
+  delivery_fee: number | null;
+};
+
+export type ProductSaveResult = {
+  product: Product;
+  cityRulesWarning: string | null;
 };
 
 function getClient() {
@@ -129,6 +144,40 @@ function toProduct(row: ProductRow): Product {
   };
 }
 
+function toCityRule(row: CityDeliveryRuleRow): CityDeliveryRule {
+  return {
+    cityId: row.city_id,
+    isAvailable: row.is_available,
+    deliveryMode: row.delivery_mode,
+    deliveryFee: typeof row.delivery_fee === 'number' ? row.delivery_fee : null,
+  };
+}
+
+async function attachCityDeliveryRules(products: Product[]) {
+  if (products.length === 0) return products;
+  const client = getClient();
+  const { data, error } = await client
+    .from('product_city_delivery_rules')
+    .select('product_id, city_id, is_available, delivery_mode, delivery_fee')
+    .in('product_id', products.map((product) => product.id));
+
+  // The table is intentionally additive and may not be installed during a
+  // gradual rollout. In that case every product keeps its current behavior.
+  if (error) {
+    console.info('City delivery rules are not available yet; using legacy delivery defaults.');
+    return products;
+  }
+
+  const rulesByProduct = new Map<string, CityDeliveryRule[]>();
+  for (const row of (data ?? []) as CityDeliveryRuleRow[]) {
+    const collection = rulesByProduct.get(row.product_id) ?? [];
+    collection.push(toCityRule(row));
+    rulesByProduct.set(row.product_id, collection);
+  }
+
+  return products.map((product) => ({ ...product, cityDeliveryRules: rulesByProduct.get(product.id) ?? [] }));
+}
+
 function toRow(input: ProductInput): Omit<ProductRow, 'created_at' | 'updated_at'> {
   return {
     id: input.id || slugify(`${input.brand}-${input.size}-${input.quantity}`),
@@ -179,6 +228,7 @@ export function makeProductInputFromProduct(product: Product): ProductInput {
     catalogOrder: product.catalogOrder,
     imageType: product.imageType,
     imageFit: product.imageFit,
+    cityDeliveryRules: product.cityDeliveryRules ?? [],
   };
 }
 
@@ -207,6 +257,7 @@ export function getBlankProductInput(): ProductInput {
     catalogOrder: nextOrder,
     imageType: 'case',
     imageFit: 'balanced',
+    cityDeliveryRules: [],
   };
 }
 
@@ -233,7 +284,7 @@ export async function listPublishedProducts() {
     throw error;
   }
 
-  return (data ?? []).map((row) => toProduct(row as ProductRow));
+  return attachCityDeliveryRules((data ?? []).map((row) => toProduct(row as ProductRow)));
 }
 
 export async function listAdminProducts() {
@@ -247,10 +298,42 @@ export async function listAdminProducts() {
     throw error;
   }
 
-  return (data ?? []).map((row) => toProduct(row as ProductRow));
+  return attachCityDeliveryRules((data ?? []).map((row) => toProduct(row as ProductRow)));
+}
+
+async function preflightCityDeliveryRules(rules: CityDeliveryRule[] | undefined) {
+  if (!rules || rules.length === 0) return;
+  const client = getClient();
+  const { error } = await client
+    .from('product_city_delivery_rules')
+    .select('product_id')
+    .limit(1);
+  if (error) {
+    throw new Error('لم يتم حفظ المنتج: إعدادات المدن غير مفعّلة بعد. شغّل ملف إعدادات المدن الإضافي أولًا ثم أعد الحفظ.');
+  }
+}
+
+async function saveCityDeliveryRules(productId: string, rules: CityDeliveryRule[] | undefined) {
+  if (!rules || rules.length === 0) return null;
+  const client = getClient();
+  const { error } = await client
+    .from('product_city_delivery_rules')
+    .upsert(rules.map((rule) => ({
+      product_id: productId,
+      city_id: rule.cityId,
+      is_available: rule.isAvailable,
+      delivery_mode: rule.deliveryMode,
+      delivery_fee: rule.deliveryMode === 'free' ? 0 : rule.deliveryFee,
+    })), { onConflict: 'product_id,city_id' });
+
+  if (error) {
+    return 'تم حفظ بيانات المنتج، لكن لم تُحفظ إعدادات المدن. راجع إعدادات المدن ثم أعد حفظها فقط.';
+  }
+  return null;
 }
 
 export async function createProduct(input: ProductInput) {
+  await preflightCityDeliveryRules(input.cityDeliveryRules);
   const client = getClient();
   const { data, error } = await client
     .from('products')
@@ -262,10 +345,13 @@ export async function createProduct(input: ProductInput) {
     throw error;
   }
 
-  return toProduct(data as ProductRow);
+  const product = toProduct(data as ProductRow);
+  const cityRulesWarning = await saveCityDeliveryRules(product.id, input.cityDeliveryRules);
+  return { product: { ...product, cityDeliveryRules: input.cityDeliveryRules ?? [] }, cityRulesWarning } satisfies ProductSaveResult;
 }
 
 export async function updateProduct(id: string, input: ProductInput) {
+  await preflightCityDeliveryRules(input.cityDeliveryRules);
   const client = getClient();
   const { data, error } = await client
     .from('products')
@@ -278,7 +364,9 @@ export async function updateProduct(id: string, input: ProductInput) {
     throw error;
   }
 
-  return toProduct(data as ProductRow);
+  const product = toProduct(data as ProductRow);
+  const cityRulesWarning = await saveCityDeliveryRules(product.id, input.cityDeliveryRules);
+  return { product: { ...product, cityDeliveryRules: input.cityDeliveryRules ?? [] }, cityRulesWarning } satisfies ProductSaveResult;
 }
 
 export async function deleteProduct(id: string) {

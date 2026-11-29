@@ -50,6 +50,15 @@ export const BANK_TRANSFER_DETAILS = {
 };
 
 export type ManualPaymentMethod = 'cash_on_delivery' | 'bank_transfer' | 'pos_on_delivery';
+export type CheckoutPaymentMethod = ManualPaymentMethod | 'ngenius_online';
+
+export const NGENIUS_ONLINE_PAYMENT_METHOD = {
+  id: 'ngenius_online' as const,
+  labelAr: 'دفع إلكتروني آمن',
+  labelEn: 'Secure online payment',
+  descriptionAr: 'ادفع بأمان عبر مدى أو فيزا أو ماستركارد أو Apple Pay حسب التفعيل.',
+  descriptionEn: 'Pay securely using Mada, Visa, Mastercard, or Apple Pay when enabled.',
+};
 
 export const MANUAL_PAYMENT_METHODS: Array<{
   id: ManualPaymentMethod;
@@ -81,7 +90,11 @@ export const MANUAL_PAYMENT_METHODS: Array<{
   },
 ];
 
-export function getManualPaymentMethodLabel(method: ManualPaymentMethod | undefined, isRTL: boolean) {
+export function getManualPaymentMethodLabel(method: CheckoutPaymentMethod | undefined, isRTL: boolean) {
+  if (method === 'ngenius_online') {
+    return isRTL ? NGENIUS_ONLINE_PAYMENT_METHOD.labelAr : NGENIUS_ONLINE_PAYMENT_METHOD.labelEn;
+  }
+
   const paymentMethod = MANUAL_PAYMENT_METHODS.find((item) => item.id === method);
 
   if (!paymentMethod) {
@@ -127,7 +140,7 @@ export type OrderEmailPayload = {
   deliveryFee: number;
   discount: number;
   finalTotal: number;
-  paymentMethod?: ManualPaymentMethod;
+  paymentMethod?: CheckoutPaymentMethod;
   paymentStatus?: 'paid' | 'unpaid' | 'pending_verification';
   isRTL: boolean;
 };

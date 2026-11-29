@@ -64,7 +64,7 @@ Deno.serve(async (request) => {
 
   let orderQuery = client
     .from('orders')
-    .select('id, payment_reference, customer_name, customer_phone, final_total, locale');
+    .select('id, payment_reference, customer_name, customer_phone, customer_address, customer_notes, subtotal, delivery_fee, discount, final_total, locale, created_at');
   orderQuery = orderId ? orderQuery.eq('id', orderId) : orderQuery.eq('payment_reference', paymentReference!);
   const { data: order, error: orderError } = await orderQuery.maybeSingle();
   if (orderError || !order) return jsonResponse({ error: 'Referenced order was not found' }, 404);

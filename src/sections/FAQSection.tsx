@@ -60,8 +60,8 @@ const faqs = [
   {
     qAr: 'ما طرق الدفع المتاحة؟',
     qEn: 'What payment methods are available?',
-    aAr: 'المتاح حاليًا الدفع عند الاستلام أو التحويل البنكي أو شبكة مع المندوب. الدفع الإلكتروني سيُفعّل بعد استلام حساب شركة المدفوعات ومفاتيح الإنتاج وبيانات Webhook للتحقق من حالة العملية.',
-    aEn: 'Cash on delivery, bank transfer, and a card machine with the driver are currently available. Online payment will be enabled after receiving the provider account, production keys, and webhook verification details.',
+    aAr: 'يمكنك اختيار الدفع عند الاستلام أو التحويل البنكي أو شبكة مع المندوب، كما يتوفر الدفع الإلكتروني الآمن عبر صفحة Network International. وسائل الدفع التي ستظهر لك (مدى، فيزا، ماستركارد أو Apple Pay) تعتمد على تفعيلها في بوابة الدفع.',
+    aEn: 'You can pay on delivery, by bank transfer, or with the driver’s card machine. Secure online payment is also available through Network International. The methods displayed (Mada, Visa, Mastercard, or Apple Pay) depend on the gateway activation.',
     category: 'payment',
   },
   {

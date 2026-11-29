@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation
+  ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation, ShieldCheck
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
@@ -12,12 +12,13 @@ import { loadExternalScript, loadExternalStylesheet } from '../lib/externalAsset
 import {
   BANK_TRANSFER_DETAILS,
   MANUAL_PAYMENT_METHODS,
+  NGENIUS_ONLINE_PAYMENT_METHOD,
   buildOrderWhatsAppLink,
   getManualPaymentMethodLabel,
   openWhatsAppLink,
   sendOrderEmail,
   sendOrderConfirmationEmail,
-  type ManualPaymentMethod,
+  type CheckoutPaymentMethod,
   type OrderEmailPayload,
 } from '../lib/contact';
 import { formatSarPrice } from '../lib/utils';
@@ -38,6 +39,8 @@ import {
 import ProductImage from '../components/ProductImage';
 import { isOfferProduct } from '../data/products';
 import { downloadInvoice, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+import { getProductCityDeliveryRule, isProductAvailableInCity } from '../lib/cityDelivery';
+import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 
 const LEAFLET_SCRIPT_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 const LEAFLET_STYLES_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -63,6 +66,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { items, totalPrice, totalItems, totalCartons } = useCart();
   const { isConfigured, session, profile, openAccountDialog } = useWebAuth();
+  const { selectedCity } = useProductCatalog();
   const isRTL = i18n.language === 'ar';
 
   const mapRef = useRef<any>(null);
@@ -78,7 +82,7 @@ export default function Checkout() {
     return savedData ? {
       ...savedData,
       email: savedData.email ?? '',
-      city: DELIVERY_CITY_OPTIONS.some((city) => city.id === savedData.city && city.enabled) ? savedData.city : 'riyadh',
+      city: DELIVERY_CITY_OPTIONS.some((city) => city.id === savedData.city) ? savedData.city : (selectedCity ?? 'riyadh'),
       floorLevel: savedData.floorLevel ?? 'ground',
       locationConfirmed: savedData.locationConfirmed === true,
     } : {
@@ -86,7 +90,7 @@ export default function Checkout() {
       phone: '',
       email: '',
       address: '',
-      city: 'riyadh',
+      city: selectedCity ?? 'riyadh',
       floorLevel: 'ground',
       lat: DEFAULT_MAP_LAT,
       lng: DEFAULT_MAP_LNG,
@@ -99,6 +103,13 @@ export default function Checkout() {
     localStorage.setItem('reeq_checkout_data', JSON.stringify(formData));
   }, [formData]);
 
+  // Keep checkout aligned with the city selected while browsing the catalog.
+  // This only stores the selected city; it never stores device coordinates.
+  useEffect(() => {
+    if (!selectedCity) return;
+    setFormData((current) => current.city === selectedCity ? current : { ...current, city: selectedCity });
+  }, [selectedCity]);
+
   const [showMap, setShowMap] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
@@ -109,11 +120,24 @@ export default function Checkout() {
   const [confirmedOrderChannel, setConfirmedOrderChannel] = useState<'whatsapp' | 'email' | null>(null);
   const [isRecordingOrder, setIsRecordingOrder] = useState(false);
   const [invoiceDownloadFormat, setInvoiceDownloadFormat] = useState<InvoiceDownloadFormat | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<ManualPaymentMethod>('cash_on_delivery');
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash_on_delivery');
+  const [isAwaitingNgeniusConfirmation] = useState(
+    () => new URLSearchParams(window.location.search).get('payment') === 'ngenius',
+  );
   const [orderReference] = useState(() => createWebCheckoutReference());
 
   const deliveryRule = getCartDeliveryRuleState(items);
-  const deliveryFee = deliveryRule.deliveryFee;
+  const unavailableCityItems = items.filter((item) => !isProductAvailableInCity(item.product, formData.city));
+  const hasUnavailableCityItems = unavailableCityItems.length > 0;
+  const usesCustomCityDelivery = items.some((item) => (item.product.cityDeliveryRules?.length ?? 0) > 0);
+  const cityDeliveryFee = usesCustomCityDelivery && !hasUnavailableCityItems
+    ? items.reduce((highestFee, item) => {
+      const rule = getProductCityDeliveryRule(item.product, formData.city);
+      return rule.deliveryMode === 'free' || rule.deliveryFee === 0 ? highestFee : Math.max(highestFee, rule.deliveryFee ?? 25);
+    }, 0)
+    : null;
+  const deliveryFee = cityDeliveryFee ?? deliveryRule.deliveryFee;
+  const hasFreeDelivery = deliveryFee === 0;
   const floorDeliveryFee = getFloorDeliveryFee(formData.floorLevel);
   const needsFloorAgreement = requiresFloorFeeAgreement(formData.floorLevel);
   const totalDeliveryFee = deliveryFee + floorDeliveryFee;
@@ -125,7 +149,8 @@ export default function Checkout() {
     formData.name.trim()
       && formData.phone.trim()
       && formData.address.trim()
-      && DELIVERY_CITY_OPTIONS.some((city) => city.id === formData.city && city.enabled)
+      && DELIVERY_CITY_OPTIONS.some((city) => city.id === formData.city)
+      && !hasUnavailableCityItems
       && hasValidOptionalEmail
   );
   const selectedPaymentMethodLabel = getManualPaymentMethodLabel(paymentMethod, isRTL);
@@ -134,7 +159,18 @@ export default function Checkout() {
     cash_on_delivery: Banknote,
     bank_transfer: Landmark,
     pos_on_delivery: CreditCard,
-  } satisfies Record<ManualPaymentMethod, typeof Banknote>;
+    ngenius_online: ShieldCheck,
+  } satisfies Record<CheckoutPaymentMethod, typeof Banknote>;
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (!isAwaitingNgeniusConfirmation || query.get('payment') !== 'ngenius') return;
+
+    setStep(2);
+    setOrderRecordNotice(isRTL
+      ? 'تم الرجوع من صفحة الدفع. جارٍ تأكيد حالة العملية بشكل آمن؛ لا تكرر الدفع أو ترسل الطلب مرة أخرى.'
+      : 'You have returned from the payment page. The final status is being confirmed securely; please do not pay or submit the order again.');
+  }, [isAwaitingNgeniusConfirmation, isRTL]);
 
   useEffect(() => {
     if (!profile) {
@@ -401,7 +437,7 @@ export default function Checkout() {
     }
   };
 
-  const recordSubmittedOrder = async (channel: 'whatsapp' | 'email') => {
+  const recordSubmittedOrder = async (channel: 'whatsapp' | 'email' | 'online') => {
     const draft = saveCurrentOrderDraft();
 
     if (!isConfigured) {
@@ -418,6 +454,38 @@ export default function Checkout() {
         paymentStatus: paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid',
       },
     );
+  };
+
+  const handleOnlinePayment = async () => {
+    if (!deliveryRule.canDeliver) {
+      navigate('/cart');
+      return;
+    }
+    if (!canSubmitCustomerDetails) {
+      setStep(1);
+      return;
+    }
+    if (!isConfigured) {
+      setOrderRecordNotice(isRTL
+        ? 'الدفع الإلكتروني يحتاج تفعيل اتصال المتجر الآمن قبل المتابعة.'
+        : 'Secure online payment requires the store connection to be configured first.');
+      return;
+    }
+
+    setIsRecordingOrder(true);
+    setOrderRecordNotice('');
+    try {
+      await recordSubmittedOrder('online');
+      const { startNgeniusHostedPayment } = await import('../services/nGenius');
+      const payment = await startNgeniusHostedPayment(orderReference);
+      window.location.assign(payment.paymentUrl);
+    } catch (error) {
+      console.error('Unable to start N-Genius payment.', error);
+      setOrderRecordNotice(isRTL
+        ? 'تعذر فتح صفحة الدفع الآمن الآن. لم يتم خصم أي مبلغ؛ جرّب مرة أخرى أو اختر طريقة دفع أخرى.'
+        : 'The secure payment page could not be opened. No amount has been charged; please try again or choose another payment method.');
+      setIsRecordingOrder(false);
+    }
   };
 
   const handleWhatsAppOrder = () => {
@@ -510,7 +578,7 @@ export default function Checkout() {
     }
   };
 
-  if (items.length === 0 || !deliveryRule.canDeliver) {
+  if (items.length === 0 || !deliveryRule.canDeliver || hasUnavailableCityItems) {
     return (
       <main className="relative z-10 flex min-h-screen items-center justify-center bg-gray-50/50 px-4 py-20">
         <div className="w-full max-w-lg rounded-[2.5rem] border border-amber-100 bg-white p-8 text-center shadow-xl shadow-gray-200/40">
@@ -523,9 +591,13 @@ export default function Checkout() {
           <p className="mt-3 text-sm font-semibold leading-7 text-gray-500">
             {items.length === 0
               ? (isRTL ? 'السلة فارغة الآن. اختر المنتجات أولًا قبل إتمام الطلب.' : 'Your cart is empty. Choose products before checkout.')
-              : (isRTL
+              : hasUnavailableCityItems
+                ? (isRTL
+                    ? `بعض منتجات السلة غير متاحة للتوصيل إلى ${DELIVERY_CITY_OPTIONS.find((city) => city.id === formData.city)?.labelAr ?? 'المدينة المختارة'}. عدّل المدينة أو ارجع للسلة.`
+                    : 'Some cart items are not available in the selected delivery city. Change the city or return to your cart.')
+                : isRTL
                   ? `الطلب لم يصل للحد الأدنى. أضف ${deliveryRule.getMinimumShortfall(true)} لإتمام الطلب.`
-                  : `The order is below the minimum. Add ${deliveryRule.getMinimumShortfall(false)} to check out.`)}
+                  : `The order is below the minimum. Add ${deliveryRule.getMinimumShortfall(false)} to check out.`}
           </p>
           <button
             type="button"
@@ -628,22 +700,23 @@ export default function Checkout() {
                     <div className="grid grid-cols-2 gap-3">
                       {DELIVERY_CITY_OPTIONS.map((city) => {
                         const selected = formData.city === city.id;
+                        const cityAvailableForCart = items.length > 0 && items.every((item) => isProductAvailableInCity(item.product, city.id));
                         return (
                           <button
                             key={city.id}
                             type="button"
-                            disabled={!city.enabled}
+                            disabled={!cityAvailableForCart}
                             onClick={() => setFormData((current) => ({ ...current, city: city.id }))}
                             className={`min-h-[5.4rem] rounded-2xl border px-3 py-3 text-center text-sm font-black transition sm:px-4 ${
                               selected
                                 ? 'border-[#153b66] bg-[#153b66] text-white'
-                                : city.enabled
+                                : cityAvailableForCart
                                   ? 'border-white bg-white text-[#153b66] hover:border-[#153b66]/30'
                                   : 'cursor-not-allowed border-amber-200 bg-amber-50 text-amber-700 opacity-80'
                             }`}
                           >
                             <span className="block">{isRTL ? city.labelAr : city.labelEn}</span>
-                            {!city.enabled ? (
+                            {!cityAvailableForCart ? (
                               <span className="mt-1 block text-[0.68rem] font-bold opacity-85">
                                 {isRTL ? 'بانتظار اعتماد المنتجات' : 'Awaiting product approval'}
                               </span>
@@ -653,7 +726,7 @@ export default function Checkout() {
                       })}
                     </div>
                     <p className="mt-3 text-xs font-bold leading-6 text-[#153b66]">
-                      {deliveryRule.hasFreeDelivery
+                      {hasFreeDelivery
                         ? (isRTL ? 'هذا الطلب مؤهل للتوصيل المجاني.' : 'This order qualifies for free delivery.')
                         : (isRTL
                             ? `رسوم التوصيل 25 ريال. المتبقي للمجاني: ${deliveryRule.getFreeDeliveryShortfall(true)}.`
@@ -846,8 +919,8 @@ export default function Checkout() {
                       <label className="text-sm font-bold text-gray-500">
                         {isRTL ? '\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u062f\u0641\u0639' : 'Payment method'}
                       </label>
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        {MANUAL_PAYMENT_METHODS.map((option) => {
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        {[...MANUAL_PAYMENT_METHODS, NGENIUS_ONLINE_PAYMENT_METHOD].map((option) => {
                           const selected = paymentMethod === option.id;
                           const Icon = paymentMethodIcons[option.id];
 
@@ -910,15 +983,34 @@ export default function Checkout() {
 
                     <div className="rounded-[1.7rem] border border-[#153b66]/10 bg-[#edf4fa]/70 px-4 py-4 text-center">
                       <p className="text-base font-black text-[#153b66]">
-                        {isRTL ? 'اختار طريقة إرسال طلبك' : 'Choose how to send your order'}
+                        {paymentMethod === 'ngenius_online'
+                          ? (isRTL ? 'تأكيد الطلب والدفع الآمن' : 'Confirm order and pay securely')
+                          : (isRTL ? 'اختار طريقة إرسال طلبك' : 'Choose how to send your order')}
                       </p>
                       <p className="mt-1 text-xs font-semibold leading-6 text-gray-500">
-                        {isRTL
+                        {paymentMethod === 'ngenius_online'
+                          ? (isRTL
+                              ? 'سيتم فتح صفحة دفع مؤمّنة من Network International. لا تمر بيانات البطاقة داخل المتجر.'
+                              : 'A secure Network International page will open. Card data never passes through the store.')
+                          : isRTL
                           ? 'الطريقتين بيرسلوا بيانات العميل والعنوان وكل تفاصيل السلة.'
                           : 'Both options include the customer, address, and complete cart details.'}
                       </p>
                     </div>
 
+                    {paymentMethod === 'ngenius_online' ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleOnlinePayment()}
+                        disabled={!canSubmitCustomerDetails || isRecordingOrder}
+                        className="group flex min-h-24 w-full items-center justify-center gap-3 rounded-[1.8rem] bg-[#153b66] px-6 py-5 text-lg font-black text-white shadow-xl shadow-[#153b66]/20 transition hover:-translate-y-0.5 hover:bg-[#0f2f53] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ShieldCheck className="h-6 w-6" />
+                        {isRecordingOrder
+                          ? (isRTL ? 'جارٍ فتح صفحة الدفع الآمن...' : 'Opening secure payment...')
+                          : (isRTL ? 'المتابعة للدفع الإلكتروني الآمن' : 'Continue to secure online payment')}
+                      </button>
+                    ) : (
                     <div className="grid gap-4 sm:grid-cols-3">
                       <button
                         type="button"
@@ -975,6 +1067,7 @@ export default function Checkout() {
                         </div>
                       </div>
                     </div>
+                    )}
                   </div>
                 </motion.div>
               )}
@@ -1011,7 +1104,7 @@ export default function Checkout() {
                           : 'Please send a receipt photo on WhatsApp after completing the transfer.'}
                       </p>
                     </div>
-                    {paymentMethod !== 'bank_transfer' ? (
+                    {paymentMethod !== 'bank_transfer' && paymentMethod !== 'ngenius_online' ? (
                       <div className="rounded-2xl bg-gray-50 p-4 text-sm font-semibold leading-7 text-gray-600">
                         {paymentMethod === 'pos_on_delivery'
                           ? (isRTL
@@ -1022,23 +1115,25 @@ export default function Checkout() {
                               : 'Payment will be collected in cash by the delivery representative when the order arrives.')}
                       </div>
                     ) : null}
-                    <p className="mt-4 text-sm font-semibold leading-7 text-gray-500">
+                    {paymentMethod !== 'ngenius_online' ? <p className="mt-4 text-sm font-semibold leading-7 text-gray-500">
                       {isRTL
                         ? 'اختار إرسال الطلب على إيميل الإدارة مباشرة أو فتحه في واتساب. في الحالتين هتوصل كل بيانات العميل والمنتجات وطريقة الدفع.'
                         : 'Choose to send the order directly to the admin email or open it in WhatsApp. Both options include the customer, cart, and payment details.'}
-                    </p>
+                    </p> : null}
                   </div>
                   <div className="bg-white rounded-[2.5rem] p-6 sm:p-10 shadow-xl shadow-gray-200/30 border border-gray-100 overflow-hidden">
-                    <div className="rounded-[1.7rem] border border-amber-100 bg-amber-50 px-5 py-4 text-sm font-semibold leading-7 text-amber-800">
-                      {isRTL
-                        ? 'الدفع الإلكتروني جاهز للربط فور استلام مفتاح الإنتاج ورابط التحقق من شركة المدفوعات. حاليًا ستظهر حالة الدفع داخل فاتورة واتساب: غير مدفوع أو بانتظار التحقق من التحويل.'
-                        : 'Online payment is ready for integration once the provider supplies the production key and verification callback. For now, the WhatsApp invoice shows Unpaid or Pending transfer verification.'}
-                    </div>
+                    {paymentMethod === 'ngenius_online' ? (
+                      <div className="rounded-[1.7rem] border border-emerald-100 bg-emerald-50 px-5 py-4 text-sm font-semibold leading-7 text-emerald-800">
+                        {isRTL
+                          ? 'سيتم تحويلك لصفحة الدفع الآمن من Network International. حالة الدفع النهائية تتحدث تلقائيًا بعد تأكيد البوابة.'
+                          : 'You will be redirected to Network International’s secure payment page. The final payment state updates automatically after gateway confirmation.'}
+                      </div>
+                    ) : null}
                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
                       <button
                         type="button"
                         onClick={handleEmailOrder}
-                        disabled={isRecordingOrder}
+                        disabled={isRecordingOrder || isAwaitingNgeniusConfirmation}
                         className="flex min-h-20 items-center justify-center gap-3 rounded-[1.7rem] bg-[#153b66] px-5 py-5 text-lg font-black text-white transition hover:bg-[#0f2f53] hover:shadow-2xl disabled:cursor-wait disabled:opacity-60"
                       >
                         <Mail className="h-5 w-5" />
@@ -1047,7 +1142,7 @@ export default function Checkout() {
                       <button
                         type="button"
                         onClick={handleWhatsAppOrder}
-                        disabled={isRecordingOrder}
+                        disabled={isRecordingOrder || isAwaitingNgeniusConfirmation}
                         className="min-h-20 rounded-[1.7rem] bg-green-600 px-5 py-5 text-lg font-black text-white transition hover:bg-green-700 hover:shadow-2xl disabled:cursor-wait disabled:opacity-60"
                       >
                         {isRTL ? 'إرسال عبر واتساب' : 'Send on WhatsApp'}
@@ -1109,7 +1204,7 @@ export default function Checkout() {
                           : formatSarPrice(floorDeliveryFee, isRTL)}
                     </span>
                   </div>
-                  {!deliveryRule.hasFreeDelivery && (
+                  {!hasFreeDelivery && (
                     <div className="rounded-2xl bg-white/5 px-3 py-2 text-xs leading-6 text-white/55">
                       {isRTL
                         ? `المتبقي للتوصيل المجاني: ${deliveryRule.getFreeDeliveryShortfall(true)}.`

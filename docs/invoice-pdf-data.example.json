@@ -1,0 +1,34 @@
+{
+  "preview": false,
+  "status": "PAID",
+  "invoice_number": "RIQ-2026-000001",
+  "order_number": "RIQ-ORDER-1001",
+  "issued_at": "9 November 2026 | 06:34 PM",
+  "seller_name": "شركة إشراق الوادي للتجارة (شركة شخص واحد)",
+  "seller_trade_name": "متجر ريق لتوصيل المياه",
+  "seller_vat_number": "312711661800003",
+  "seller_cr_number": "1010826701",
+  "seller_unified_number": "7030837798",
+  "seller_address": "الرياض، هارون الرشيد، 14264، المملكة العربية السعودية",
+  "website": "https://xn--wgb8axa.com",
+  "customer_name": "محمد أحمد",
+  "customer_phone": "+966 50 000 0000",
+  "customer_address": "حي الربيع، الرياض، المملكة العربية السعودية",
+  "payment_method": "بطاقة بنكية",
+  "delivery_window": "خلال 24 إلى 48 ساعة",
+  "items": [
+    {
+      "name": "عرض مياه - 15 كرتون",
+      "details": "العبوة المختارة حسب تفاصيل الطلب",
+      "quantity": 1,
+      "unit_price": 199.0,
+      "line_total": 199.0
+    }
+  ],
+  "subtotal": 199.0,
+  "delivery_fee": 0.0,
+  "discount": 0.0,
+  "total": 199.0,
+  "prices_include_vat": true,
+  "vat_rate": 0.15
+}

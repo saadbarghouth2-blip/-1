@@ -1,10 +1,11 @@
 # متطلبات تفعيل الدفع الإلكتروني وفواتير واتساب
 
-تم تجهيز المشروع ليستقبل إشعارات الدفع المؤكدة من **Moyasar** ويرسل فاتورة واتساب بعد تأكيد الدفع. لا يتم اعتبار الطلب مدفوعًا لمجرد رجوع المتصفح إلى صفحة النجاح؛ الحالة تأتي من Webhook موثّق من شركة المدفوعات.
+تم تجهيز المشروع ليستقبل إشعارات الدفع المؤكدة من **N-Genius Online – Network International** ويرسل فاتورة واتساب بعد تأكيد الدفع. لا يتم اعتبار الطلب مدفوعًا لمجرد رجوع المتصفح إلى صفحة النجاح؛ الحالة تأتي من Webhook موثّق من بوابة الدفع.
 
 ## ما تم تجهيزه في المشروع
 
-- نقطة استقبال آمنة في `supabase/functions/moyasar-webhook` تتحقق من `secret_token`.
+- إنشاء جلسة دفع مؤمّنة في `supabase/functions/ngenius-create-payment` ثم نقل العميل إلى Hosted Payment Page.
+- نقطة استقبال آمنة في `supabase/functions/ngenius-webhook` تتحقق من Header سري مضبوط داخل بوابة N-Genius.
 - تسجيل حالات الدفع في جدول أحداث إضافي لا يعدّل الطلب الأصلي.
 - تسجيل محاولات إرسال فاتورة واتساب في سجل إضافي غير قابل للتعديل أو الحذف.
 - عرض آخر حالة مؤكدة للدفع داخل لوحة المبيعات، مع الرجوع للحالة القديمة إذا لم تُفعّل الجداول الجديدة بعد.
@@ -13,13 +14,13 @@
 
 ## المطلوب من صاحب المتجر للدفع الإلكتروني
 
-1. حساب تاجر Moyasar مفعّل للإنتاج.
-2. مفاتيح الاختبار `pk_test_` و`sk_test_`، ثم مفاتيح الإنتاج `pk_live_` و`sk_live_` بعد نجاح الاختبار.
+1. حساب تاجر N-Genius Online مفعّل للإنتاج لدى Network International.
+2. `Service Account API Key` و`Outlet Reference` لبيئة الاختبار أولًا، ثم بيانات Live بعد الاعتماد.
 3. تحديد الوسائل المفعلة: مدى، Visa، Mastercard، Apple Pay وأي وسائل أخرى متاحة بالحساب.
-4. إنشاء Webhook في لوحة Moyasar واختيار أحداث الدفع، ووضع رابط الوظيفة المنشورة وSecret Token قوي.
+4. إنشاء Webhook في N-Genius Merchant Portal ووضع رابط الوظيفة المنشورة وHeader سري قوي.
 5. تأكيد العملة `SAR` واسم النشاط والرقم الضريبي الذي سيظهر في الفاتورة.
 
-المفتاح العام فقط يوضع في `VITE_MOYASAR_PUBLIC_KEY`. المفتاح السري وWebhook Secret يوضعان في Supabase Secrets ولا يُرسلان في محادثة عامة ولا يُرفعان إلى GitHub.
+مفتاح N-Genius السري وWebhook Secret يوضعان في Supabase Secrets فقط؛ لا يوضع أي مفتاح في `VITE_*` أو في محادثة عامة أو GitHub.
 
 ## المطلوب لفواتير واتساب
 
@@ -33,9 +34,9 @@
 ## خطوات التفعيل بعد استلام البيانات
 
 1. تشغيل `docs/supabase-payment-whatsapp-events.sql` مرة واحدة في Supabase SQL Editor.
-2. نشر وظيفة `moyasar-webhook` في Supabase Edge Functions.
-3. إضافة الأسرار التالية داخل Supabase فقط: `MOYASAR_WEBHOOK_SECRET`، `META_WHATSAPP_TOKEN`، `META_PHONE_NUMBER_ID`، `META_GRAPH_API_VERSION`، `META_INVOICE_TEMPLATE_AR`، `META_INVOICE_TEMPLATE_EN`.
-4. إضافة رابط الوظيفة إلى Webhooks في Moyasar.
+2. نشر وظيفتي `ngenius-create-payment` و`ngenius-webhook` في Supabase Edge Functions.
+3. إضافة الأسرار التالية داخل Supabase فقط: `NGENIUS_API_KEY`، `NGENIUS_OUTLET_REFERENCE`، `NGENIUS_ENVIRONMENT`، `NGENIUS_SITE_URL`، `NGENIUS_WEBHOOK_HEADER_NAME`، `NGENIUS_WEBHOOK_HEADER_VALUE`، `META_WHATSAPP_TOKEN`، `META_PHONE_NUMBER_ID`، `META_GRAPH_API_VERSION`، `META_INVOICE_TEMPLATE_AR`، `META_INVOICE_TEMPLATE_EN`.
+4. إضافة رابط `ngenius-webhook` إلى Webhooks في N-Genius وتحديد الـHeader السري نفسه.
 5. تجربة عملية كاملة بمفاتيح الاختبار، ثم الانتقال للإنتاج.
 
 ## ملاحظة مهمة عن البيانات

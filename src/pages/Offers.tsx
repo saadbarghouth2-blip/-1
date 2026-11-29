@@ -10,6 +10,7 @@ import { useCart } from '../context/CartContext';
 import { formatSarPrice } from '../lib/utils';
 import OfferSizeSelector from '../components/OfferSizeSelector';
 import { getDefaultOfferSize, type OfferWaterSize } from '../lib/offerSizes';
+import { getCityDeliveryLabel } from '../lib/cityDelivery';
 
 type AvailableOfferProduct = Product & {
   price: number;
@@ -27,7 +28,7 @@ function isAvailableOfferProduct(product: Product): product is AvailableOfferPro
 export default function Offers() {
   const { i18n } = useTranslation();
   const { addToCart } = useCart();
-  const { offerProducts, isLoading } = useProductCatalog();
+  const { offerProducts, isLoading, selectedCity } = useProductCatalog();
   const sectionRef = useRef<HTMLElement>(null);
   const isInView = useInView(sectionRef, { once: true, margin: '-120px' });
   const isRTL = i18n.language === 'ar';
@@ -213,7 +214,9 @@ export default function Offers() {
                     )}
                     <span className="inline-flex items-center gap-1.5">
                       <Truck className="h-4 w-4" />
-                      {isRTL ? 'توصيل مجاني' : 'Free delivery'}
+                      {selectedCity
+                        ? getCityDeliveryLabel(product, selectedCity, isRTL)
+                        : (isRTL ? 'حدد مدينة التوصيل' : 'Choose delivery city')}
                     </span>
                   </div>
 

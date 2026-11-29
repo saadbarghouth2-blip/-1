@@ -2,11 +2,10 @@
 
 ## Web on Hostinger
 
-1. Set the live Moyasar public key in [/.env.production](/e:/Work_Websites/ريق/V2/app/.env.production).
-2. Run `npm run web:package:hostinger` from the repo root.
-3. Upload the generated archive [release/riq-hostinger-web.zip](/e:/Work_Websites/ريق/V2/app/release/riq-hostinger-web.zip) to Hostinger `public_html`, then extract it there.
-4. Make sure the extracted files sit directly inside `public_html` and that `.htaccess` is present.
-5. Point `riq.com` to the Hostinger hosting plan and keep `https://riq.com` as the canonical production origin.
+1. Run `npm run web:package:hostinger` from the repo root.
+2. Upload the generated archive [release/riq-hostinger-web.zip](/e:/Work_Websites/ريق/V2/app/release/riq-hostinger-web.zip) to Hostinger `public_html`, then extract it there.
+3. Make sure the extracted files sit directly inside `public_html` and that `.htaccess` is present.
+4. Point `riq.com` to the Hostinger hosting plan and keep `https://riq.com` as the canonical production origin.
 
 ## What is already prepared
 
@@ -26,6 +25,6 @@
 
 ## Remaining manual items
 
-- Paste the real live `VITE_MOYASAR_PUBLIC_KEY` before enabling production checkout.
+- Keep N-Genius API credentials and webhook secrets in Supabase Edge Function Secrets only; never publish them in Hostinger or browser environment variables.
 - Stay logged into Expo/EAS on this machine for mobile builds.
 - Finish Google Play / App Store submission from your developer accounts.

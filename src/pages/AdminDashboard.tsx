@@ -65,6 +65,7 @@ function getOrderDate(order: AdminOrder) {
 }
 
 function paymentMethodLabel(method: string | null) {
+  if (method === 'ngenius_online') return 'دفع إلكتروني — N-Genius';
   if (method === 'bank_transfer') return 'تحويل بنكي';
   if (method === 'pos_on_delivery') return 'شبكة عند الاستلام';
   if (method === 'cash_on_delivery') return 'نقدي عند الاستلام';
@@ -72,6 +73,7 @@ function paymentMethodLabel(method: string | null) {
 }
 
 function sourceLabel(source: string | null | undefined) {
+  if (source === 'online') return 'دفع إلكتروني';
   if (source === 'mobile_app' || source === 'app' || source === 'mobile') return 'التطبيق';
   if (source === 'whatsapp') return 'واتساب';
   if (source === 'email') return 'البريد الإلكتروني';

@@ -189,7 +189,7 @@ export async function persistCompletedOrder(userId: string, email: string | null
 }
 
 type SubmittedWebOrderMetadata = {
-  channel: 'whatsapp' | 'email';
+  channel: 'whatsapp' | 'email' | 'online';
   paymentMethod: string;
   paymentStatus: 'unpaid' | 'pending_verification';
 };

@@ -21,7 +21,6 @@ Add these values in `Netlify -> Site configuration -> Environment variables`:
 - `VITE_SITE_URL=https://riq.com`
 - `VITE_SUPABASE_URL=https://your-project.supabase.co`
 - `VITE_SUPABASE_ANON_KEY=your-supabase-publishable-key`
-- `VITE_MOYASAR_PUBLIC_KEY=your_live_moyasar_public_key`
 - `VITE_ANDROID_APP_URL=` optional
 - `VITE_IOS_APP_URL=` optional
 
@@ -29,6 +28,7 @@ Notes:
 
 - Keep `VITE_SITE_URL` equal to the final public domain used for SEO and sitemap generation.
 - Do not place any secret server keys in Netlify environment variables.
+- مفاتيح N-Genius وWebhook يجب أن تكون داخل Supabase Edge Function Secrets فقط، وليست ضمن متغيرات Netlify العامة.
 - Use only the public Supabase publishable key on the web, never the secret key.
 - Mobile Supabase variables are not needed for the web deployment.
 

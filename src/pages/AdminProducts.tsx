@@ -11,6 +11,8 @@ import {
   Save,
   Search,
   Trash2,
+  MapPin,
+  Truck,
   Upload,
 } from 'lucide-react';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
@@ -31,6 +33,8 @@ import { catalogGroups, productSizeOptions, products as fallbackProducts, type P
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 import ProductImage from '../components/ProductImage';
 import { cn, formatSarPrice } from '../lib/utils';
+import { createCityRuleDefaults, getCityLabel, type CityDeliveryRule } from '../lib/cityDelivery';
+import { DELIVERY_CITY_OPTIONS } from '../lib/deliveryRules';
 
 const categoryOptions: Array<{ id: Product['category']; label: string }> = [
   { id: 'small', label: 'عبوة صغيرة' },
@@ -276,11 +280,11 @@ export default function AdminProducts() {
       }
 
       if (editingId) {
-        await updateProduct(editingId, nextForm);
-        setMessage('تم حفظ تعديل المنتج.');
+        const result = await updateProduct(editingId, nextForm);
+        setMessage(result.cityRulesWarning ?? 'تم حفظ تعديل المنتج.');
       } else {
-        await createProduct(nextForm);
-        setMessage('تم إضافة المنتج.');
+        const result = await createProduct(nextForm);
+        setMessage(result.cityRulesWarning ?? 'تم إضافة المنتج.');
       }
 
       setForm(nextForm);
@@ -589,6 +593,12 @@ export default function AdminProducts() {
                 <AdminCheckbox name="isPublished" label="منشور" checked={form.isPublished} onChange={(checked) => setForm((current) => ({ ...current, isPublished: checked }))} />
               </div>
 
+              <CityDeliveryRulesEditor
+                product={previewProduct}
+                rules={form.cityDeliveryRules ?? []}
+                onChange={(cityDeliveryRules) => setForm((current) => ({ ...current, cityDeliveryRules }))}
+              />
+
               {message ? <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">{message}</p> : null}
               {error ? <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p> : null}
 
@@ -639,6 +649,7 @@ export default function AdminProducts() {
                       <th className="px-4 py-3">المنتج</th>
                       <th className="px-4 py-3">القسم</th>
                       <th className="px-4 py-3">السعر</th>
+                      <th className="px-4 py-3">المدن والتوصيل</th>
                       <th className="px-4 py-3">الحالة</th>
                       <th className="px-4 py-3">إجراءات</th>
                     </tr>
@@ -658,6 +669,17 @@ export default function AdminProducts() {
                         <td className="px-4 py-3 text-slate-600">{product.size} x{product.quantity}</td>
                         <td className="px-4 py-3 font-bold text-[#153b66]">
                           {product.pricingMode === 'fixed' ? formatSarPrice(product.price, isRTL) : 'اسأل عن السعر'}
+                        </td>
+                        <td className="px-4 py-3">
+                          {product.cityDeliveryRules?.length ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {product.cityDeliveryRules.filter((rule) => rule.isAvailable).map((rule) => (
+                                <span key={rule.cityId} className={cn('rounded-full px-2 py-1 text-[0.65rem] font-black', rule.deliveryMode === 'free' || rule.deliveryFee === 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-800')}>
+                                  {getCityLabel(rule.cityId)} · {rule.deliveryMode === 'free' || rule.deliveryFee === 0 ? 'مجاني' : `${rule.deliveryFee ?? 25} ر.س`}
+                                </span>
+                              ))}
+                            </div>
+                          ) : <span className="text-xs font-bold text-slate-500">الإعداد الافتراضي للمدن المفعّلة</span>}
                         </td>
                         <td className="px-4 py-3">
                           <span className={cn('rounded-full px-3 py-1 text-xs font-bold', (product.isPublished ?? true) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>
@@ -684,6 +706,73 @@ export default function AdminProducts() {
         </div>
       </div>
     </main>
+  );
+}
+
+function CityDeliveryRulesEditor({
+  product,
+  rules,
+  onChange,
+}: {
+  product: Product;
+  rules: CityDeliveryRule[];
+  onChange: (rules: CityDeliveryRule[]) => void;
+}) {
+  const isCustomised = rules.length > 0;
+  const updateRule = (cityId: CityDeliveryRule['cityId'], patch: Partial<CityDeliveryRule>) => {
+    const baseline = rules.length ? rules : createCityRuleDefaults(product);
+    const current = baseline.find((rule) => rule.cityId === cityId);
+    const nextRule: CityDeliveryRule = current ?? {
+      cityId,
+      isAvailable: false,
+      deliveryMode: product.category === 'offer' ? 'free' : 'paid',
+      deliveryFee: product.category === 'offer' ? 0 : 25,
+    };
+    onChange([
+      ...baseline.filter((rule) => rule.cityId !== cityId),
+      { ...nextRule, ...patch },
+    ].sort((left, right) => DELIVERY_CITY_OPTIONS.findIndex((city) => city.id === left.cityId) - DELIVERY_CITY_OPTIONS.findIndex((city) => city.id === right.cityId)));
+  };
+
+  return (
+    <section className="overflow-hidden rounded-[1.45rem] border border-sky-100 bg-sky-50/55">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sky-100 bg-white/70 px-4 py-4">
+        <div className="flex items-start gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#153b66] text-white"><MapPin className="h-4 w-4" /></span>
+          <div>
+            <h3 className="text-sm font-black text-slate-900">إتاحة المنتج والتوصيل حسب المدينة</h3>
+            <p className="mt-1 text-xs leading-5 text-slate-500">إعداد مستقل للمنتج أو العرض؛ المدن غير المفعّلة لا تُعرض للعميل.</p>
+          </div>
+        </div>
+        {!isCustomised ? (
+          <button type="button" onClick={() => onChange(createCityRuleDefaults(product))} className="inline-flex items-center gap-1.5 rounded-xl bg-[#153b66] px-3 py-2 text-xs font-black text-white transition hover:bg-[#0d3157]"><Truck className="h-3.5 w-3.5" />تخصيص المدن</button>
+        ) : (
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[0.68rem] font-black text-emerald-700">إعدادات مخصصة</span>
+        )}
+      </div>
+      {!isCustomised ? (
+        <p className="px-4 py-4 text-xs leading-6 text-slate-600">لم تُضبط قواعد مدينة لهذا المنتج بعد. سيحتفظ بالإتاحة الحالية في المدن المفعلة، والعرض يبقى بتوصيل مجاني وفق السياسة الحالية.</p>
+      ) : (
+        <div className="space-y-2 p-3">
+          {DELIVERY_CITY_OPTIONS.map((city) => {
+            const rule = rules.find((candidate) => candidate.cityId === city.id) ?? {
+              cityId: city.id,
+              isAvailable: false,
+              deliveryMode: 'paid' as const,
+              deliveryFee: null,
+            };
+            return (
+              <div key={city.id} className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center">
+                <div><p className="text-sm font-black text-slate-800">{city.labelAr}</p><p className="text-[0.67rem] font-semibold text-slate-400">{city.labelEn}</p></div>
+                <label className="inline-flex items-center gap-2 text-xs font-black text-slate-700"><input type="checkbox" checked={rule.isAvailable} onChange={(event) => updateRule(city.id, { isAvailable: event.target.checked })} className="h-4 w-4 accent-[#153b66]" />متاح</label>
+                <select value={rule.deliveryMode} disabled={!rule.isAvailable} onChange={(event) => updateRule(city.id, { deliveryMode: event.target.value as CityDeliveryRule['deliveryMode'], deliveryFee: event.target.value === 'free' ? 0 : (rule.deliveryFee ?? 25) })} className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-bold text-slate-700 disabled:opacity-45"><option value="free">توصيل مجاني</option><option value="paid">برسوم</option></select>
+                <label className="flex items-center gap-1 text-xs font-bold text-slate-600"><span>ر.س</span><input type="number" min="0" step="0.01" disabled={!rule.isAvailable || rule.deliveryMode === 'free'} value={rule.deliveryMode === 'free' ? '0' : (rule.deliveryFee ?? 25)} onChange={(event) => updateRule(city.id, { deliveryFee: Number(event.target.value) || 0 })} className="w-16 rounded-xl border border-slate-200 px-2 py-2 text-center disabled:bg-slate-50 disabled:text-slate-400" /></label>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 

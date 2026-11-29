@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../lib/utils';
+import type { CityDeliveryRule } from '../lib/cityDelivery';
 
 export interface OfferVariantOption {
   sizeLabel: LocalizedText;
@@ -62,6 +63,8 @@ export interface Product {
   reviews: number;
   imageType?: 'case' | 'offer' | 'bottle' | 'gallon';
   imageFit?: 'relaxed' | 'balanced' | 'tight' | 'portrait';
+  /** Optional city rules loaded separately; omitted rows keep legacy delivery behavior. */
+  cityDeliveryRules?: CityDeliveryRule[];
   catalogOrder: number;
 }
 
