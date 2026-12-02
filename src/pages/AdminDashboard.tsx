@@ -438,14 +438,14 @@ export default function AdminDashboard() {
   }
 
   return (
-    <main className="relative min-h-screen py-12 sm:py-16" dir="rtl">
-      <div className="w-full px-4 sm:px-6 lg:px-12 xl:px-20">
-        <section className="overflow-hidden rounded-[2rem] bg-[#153b66] p-5 text-white shadow-[0_28px_80px_-42px_rgba(21,59,102,0.62)] sm:p-7">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <main className="riq-admin-shell relative min-h-screen py-6 sm:py-8" dir="rtl">
+      <div className="mx-auto w-full max-w-[1680px] px-3 sm:px-5 lg:px-6">
+        <section className="overflow-hidden rounded-[1.5rem] bg-[#153b66] p-4 text-white shadow-[0_24px_64px_-42px_rgba(21,59,102,0.62)] sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold"><BarChart3 className="h-4 w-4" /> مركز المبيعات</div>
-              <h1 className="mt-3 text-3xl font-black sm:text-4xl">لوحة متابعة المبيعات</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-7 text-white/75">عرض شامل لكل الطلبات من جميع المصادر مع تفاصيل شهرية وسنوية وتحليل المنتجات.</p>
+              <h1 className="mt-2 text-2xl font-black sm:text-3xl">لوحة متابعة المبيعات</h1>
+              <p className="mt-1 max-w-2xl text-xs leading-6 text-white/75">عرض شامل لكل الطلبات من جميع المصادر مع تفاصيل شهرية وسنوية وتحليل المنتجات.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void loadDashboard()} disabled={isBusy} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-60">
@@ -457,20 +457,20 @@ export default function AdminDashboard() {
           </div>
         </section>
 
-        <nav aria-label="أقسام لوحة الإدارة" className="sticky top-[5.5rem] z-40 mt-4 overflow-x-auto rounded-[1.35rem] border border-sky-100 bg-white/95 p-2 shadow-[0_16px_45px_-28px_rgba(21,59,102,.45)] backdrop-blur">
-          <div className="flex min-w-max gap-2">
+        <nav aria-label="أقسام لوحة الإدارة" className="sticky top-3 z-40 mt-3 overflow-x-auto rounded-[1.1rem] border border-sky-100 bg-white/95 p-1.5 shadow-[0_16px_45px_-28px_rgba(21,59,102,.45)] backdrop-blur">
+          <div className="flex min-w-max gap-1">
             {ADMIN_VIEWS.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" onClick={() => setActiveView(id)} aria-current={activeView === id ? 'page' : undefined} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black transition ${activeView === id ? 'bg-[#153b66] text-white shadow-md' : 'text-slate-600 hover:bg-sky-50 hover:text-[#153b66]'}`}>
+              <button key={id} type="button" onClick={() => setActiveView(id)} aria-current={activeView === id ? 'page' : undefined} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-black transition ${activeView === id ? 'bg-[#153b66] text-white shadow-md' : 'text-slate-600 hover:bg-sky-50 hover:text-[#153b66]'}`}>
                 <Icon className="h-4 w-4" />{label}
               </button>
             ))}
           </div>
         </nav>
 
-        <section className="mt-4 flex flex-col gap-3 rounded-[1.4rem] border border-sky-200 bg-sky-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="mt-3 flex flex-col gap-3 rounded-[1.1rem] border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#153b66] shadow-sm"><ShieldCheck className="h-5 w-5" /></span>
-            <div><h2 className="font-black text-[#153b66]">سجل المبيعات للعرض فقط</h2><p className="mt-1 text-sm leading-6 text-slate-600">لا توجد هنا أي أدوات تعديل أو حذف. السجل يحافظ على الطلبات ويعرضها كما تم تسجيلها.</p></div>
+            <div><h2 className="text-sm font-black text-[#153b66]">سجل المبيعات للعرض فقط</h2><p className="mt-1 text-xs leading-5 text-slate-600">لا توجد هنا أي أدوات تعديل أو حذف. السجل يحافظ على الطلبات كما تم تسجيلها.</p></div>
           </div>
           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-black text-emerald-700"><Lock className="h-3.5 w-3.5" /> قراءة فقط</span>
         </section>

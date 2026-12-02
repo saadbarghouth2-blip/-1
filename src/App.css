@@ -192,6 +192,12 @@ img {
   html {
     font-size: 18px;
   }
+
+  /* The store benefits from the larger display type, while the administration
+     workspace is intentionally data-dense at the browser's normal 100% zoom. */
+  html:has(.riq-admin-shell) {
+    font-size: 16px;
+  }
 }
 
 /* Print styles */
