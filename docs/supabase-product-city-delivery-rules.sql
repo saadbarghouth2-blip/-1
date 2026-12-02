@@ -19,6 +19,11 @@ create index if not exists product_city_delivery_rules_city_idx
 
 alter table public.product_city_delivery_rules enable row level security;
 
+-- Table permissions are deliberately narrow; RLS policies below still decide
+-- which rows can be read or changed. There is intentionally no DELETE grant.
+grant select on table public.product_city_delivery_rules to anon, authenticated;
+grant insert, update on table public.product_city_delivery_rules to authenticated;
+
 -- Policies are only created when the exact name does not already exist.
 -- Existing access controls are never dropped, replaced, or changed by this file.
 do $$
@@ -73,3 +78,6 @@ $$;
 
 -- Intentionally no UPDATE timestamp trigger and no DELETE policy: this remains
 -- a strictly additive setup. Administrators disable a city using is_available.
+
+-- Make the new table visible to the Supabase REST API immediately.
+notify pgrst, 'reload schema';
