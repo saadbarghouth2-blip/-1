@@ -13,3 +13,8 @@ mobile/android/app/build/
 .env
 mobile/.env
 docs/mobile-release/apk/*.apk
+
+# Local agent tooling and generated invoice QA artifacts.
+.kilo/
+output/
+tmp/
