@@ -21,6 +21,7 @@ import { useIsMobile } from '../hooks/use-mobile';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/ui/accordion';
 import HowToOrder from '../sections/HowToOrder';
 import WaterComparison from '../sections/WaterComparison';
+import DeliveryCityChooser from '../components/DeliveryCityChooser';
 
 export default function Products() {
   const { i18n } = useTranslation();
@@ -235,6 +236,8 @@ export default function Products() {
             </div>
           </div>
         </section>
+
+        <DeliveryCityChooser />
 
         <section className="mt-5 rounded-[1.8rem] border border-slate-200 bg-white p-4 shadow-[0_20px_60px_-36px_rgba(15,23,42,0.2)] sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

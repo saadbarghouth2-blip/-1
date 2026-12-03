@@ -31,7 +31,6 @@ import {
   suggestDeliveryCity,
 } from '../../lib/cityDelivery';
 import { DELIVERY_CITY_OPTIONS, type DeliveryCity } from '../../lib/deliveryRules';
-import DeliveryCityChooser from '../../components/DeliveryCityChooser';
 
 type ProductCatalogContextValue = {
   /** Regular catalog products. Offers are deliberately kept out of this list. */
@@ -53,9 +52,8 @@ type ProductCatalogContextValue = {
   getCatalogGroupById: (groupId: CatalogGroupId) => CatalogGroupDefinition | undefined;
   selectedCity: DeliveryCity | null;
   setSelectedCity: (city: DeliveryCity) => void;
+  clearSelectedCity: () => void;
   availableCities: typeof DELIVERY_CITY_OPTIONS;
-  isCityChooserOpen: boolean;
-  setCityChooserOpen: (isOpen: boolean) => void;
   suggestCityFromDevice: () => Promise<DeliveryCity | null>;
 };
 
@@ -123,7 +121,6 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
   const [isFallback, setIsFallback] = useState(!isRemoteCatalogConfigured);
   const [error, setError] = useState<string | null>(null);
   const [selectedCity, setSelectedCityState] = useState<DeliveryCity | null>(null);
-  const [isCityChooserOpen, setCityChooserOpen] = useState(false);
 
   useEffect(() => {
     const savedCity = window.localStorage.getItem(CITY_PREFERENCE_KEY) as DeliveryCity | null;
@@ -131,12 +128,16 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
       setSelectedCityState(savedCity);
       return;
     }
-    setCityChooserOpen(true);
   }, []);
 
   const setSelectedCity = useCallback((city: DeliveryCity) => {
     setSelectedCityState(city);
     window.localStorage.setItem(CITY_PREFERENCE_KEY, city);
+  }, []);
+
+  const clearSelectedCity = useCallback(() => {
+    setSelectedCityState(null);
+    window.localStorage.removeItem(CITY_PREFERENCE_KEY);
   }, []);
 
   const suggestCityFromDevice = useCallback(() => new Promise<DeliveryCity | null>((resolve, reject) => {
@@ -282,17 +283,15 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
       getCatalogGroupById: (groupId) => catalogGroups.find((group) => group.id === groupId),
       selectedCity,
       setSelectedCity,
+      clearSelectedCity,
       availableCities: availableCities.length > 0 ? availableCities : enabledDeliveryCities(),
-      isCityChooserOpen,
-      setCityChooserOpen,
       suggestCityFromDevice,
     };
-  }, [allProducts, error, isFallback, isLoading, isCityChooserOpen, refreshProducts, selectedCity, setSelectedCity, suggestCityFromDevice]);
+  }, [allProducts, clearSelectedCity, error, isFallback, isLoading, refreshProducts, selectedCity, setSelectedCity, suggestCityFromDevice]);
 
   return (
     <ProductCatalogContext.Provider value={value}>
       {children}
-      <DeliveryCityChooser />
     </ProductCatalogContext.Provider>
   );
 }
