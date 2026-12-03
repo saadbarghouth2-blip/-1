@@ -718,7 +718,7 @@ export default function Checkout() {
                             <span className="block">{isRTL ? city.labelAr : city.labelEn}</span>
                             {!cityAvailableForCart ? (
                               <span className="mt-1 block text-[0.68rem] font-bold opacity-85">
-                                {isRTL ? 'بانتظار اعتماد المنتجات' : 'Awaiting product approval'}
+                                {isRTL ? 'قريبًا في مدينتك' : 'Coming soon in your city'}
                               </span>
                             ) : null}
                           </button>

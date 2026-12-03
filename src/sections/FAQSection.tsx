@@ -18,7 +18,7 @@ const faqs = [
   {
     qAr: 'ما هي المناطق التي يشملها التوصيل؟',
     qEn: 'Which areas does delivery cover?',
-    aAr: 'التوصيل متاح حاليًا في الرياض والدمام والأحساء. جدة ومكة المكرمة والمدينة المنورة بانتظار اعتماد المنتجات.',
+    aAr: 'التوصيل متاح حاليًا في الرياض والدمام والأحساء. جدة ومكة المكرمة والمدينة المنورة قريبًا.',
     aEn: 'Delivery is currently available in Riyadh, Dammam and Al-Ahsa. Jeddah, Makkah and Madinah are awaiting product approval.',
     category: 'delivery',
   },

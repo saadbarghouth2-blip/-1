@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion';
 import { CheckCircle2, Clock, MapPin, Truck } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
+import type { DeliveryCity } from '../lib/deliveryRules';
 
 interface DeliveryCoverageProps { isRTL: boolean; }
 
@@ -11,9 +13,17 @@ const cities = [
   { id: 'jeddah', ar: 'جدة', en: 'Jeddah', active: false },
   { id: 'makkah', ar: 'مكة المكرمة', en: 'Makkah', active: false },
   { id: 'madinah', ar: 'المدينة المنورة', en: 'Madinah', active: false },
-];
+] satisfies Array<{ id: DeliveryCity; ar: string; en: string; active: boolean }>;
 
 export default function DeliveryCoverage({ isRTL }: DeliveryCoverageProps) {
+  const navigate = useNavigate();
+  const { setSelectedCity } = useProductCatalog();
+
+  const browseCityProducts = (city: DeliveryCity) => {
+    setSelectedCity(city);
+    navigate('/products');
+  };
+
   return (
     <section className="overflow-hidden bg-gradient-to-b from-[#edf4fa] via-white to-white py-16 sm:py-24">
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -34,18 +44,17 @@ export default function DeliveryCoverage({ isRTL }: DeliveryCoverageProps) {
           </div>
           <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-6">
             {cities.map((city, index) => (
-              <motion.div key={city.id} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.04 }} className={`rounded-2xl border p-4 text-center ${city.active ? 'border-emerald-200 bg-emerald-50/70' : 'border-amber-200 bg-amber-50/60'}`}>
+              <motion.button key={city.id} type="button" onClick={() => browseCityProducts(city.id)} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.04 }} className={`rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-sky-400 ${city.active ? 'border-emerald-200 bg-emerald-50/70' : 'border-amber-200 bg-amber-50/60'}`}>
                 <div className="flex items-center justify-center gap-2">
                   {city.active ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Clock className="h-5 w-5 text-amber-700" />}
                   <p className={`font-black ${city.active ? 'text-[#153b66]' : 'text-amber-800'}`}>{isRTL ? city.ar : city.en}</p>
                 </div>
-                <p className={`mt-1 text-xs font-semibold ${city.active ? 'text-emerald-700' : 'text-amber-700'}`}>{city.active ? (isRTL ? 'متاح للتوصيل الآن' : 'Available now') : (isRTL ? 'بانتظار اعتماد المنتجات' : 'Awaiting product approval')}</p>
-              </motion.div>
+                <p className={`mt-1 text-xs font-semibold ${city.active ? 'text-emerald-700' : 'text-amber-700'}`}>{city.active ? (isRTL ? 'متاح للتوصيل الآن' : 'Available now') : (isRTL ? 'قريبًا… كن أول من يكتشف منتجاتنا فيها' : 'Coming soon — be among the first to explore it')}</p>
+              </motion.button>
             ))}
           </div>
-          <div className="flex flex-col items-center gap-3 border-t border-slate-100 p-6 text-center sm:flex-row sm:justify-between sm:text-start">
-            <p className="text-sm font-bold text-[#153b66]">{isRTL ? 'رسوم التوصيل 25 ريال قبل بلوغ حد التوصيل المجاني.' : 'Delivery costs 25 SAR before the free-delivery threshold.'}</p>
-            <Link to="/checkout" className="inline-flex items-center justify-center rounded-xl bg-[#153b66] px-6 py-3 text-sm font-black text-white transition hover:bg-[#0f2f53]">{isRTL ? 'ابدأ طلبك الآن' : 'Start your order'}</Link>
+          <div className="flex justify-center border-t border-slate-100 p-6">
+            <Link to="/products" className="inline-flex items-center justify-center rounded-xl bg-[#153b66] px-6 py-3 text-sm font-black text-white transition hover:bg-[#0f2f53]">{isRTL ? 'تصفح المنتجات حسب مدينتك' : 'Browse products for your city'}</Link>
           </div>
         </motion.div>
       </div>
