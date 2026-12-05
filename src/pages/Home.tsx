@@ -25,6 +25,7 @@ import ProductImage from '../components/ProductImage';
 import { hasFixedPrice, isDiscountedProduct, isOfferProduct, type Product } from '../data/products';
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 import { formatSarPrice } from '../lib/utils';
+import { getCityLabel } from '../lib/cityDelivery';
 import DeliveryCoverage from '../sections/DeliveryCoverage';
 
 const loadStatsTickerSection = () => import('../sections/StatsTicker');
@@ -334,9 +335,6 @@ function ExactFastDeliveryHero({
             decoding="async"
           />
         </picture>
-        <div className="absolute bottom-[2.4%] left-1/2 z-10 -translate-x-1/2 rounded-full border-2 border-white/80 bg-[#153b66] px-5 py-2 text-center text-sm font-black text-white shadow-xl sm:px-8 sm:py-3 sm:text-xl" dir={isRTL ? 'rtl' : 'ltr'}>
-          {isRTL ? 'التوصيل في الرياض والدمام والأحساء' : 'Delivery in Riyadh, Dammam and Al-Ahsa'}
-        </div>
       </div>
     </motion.section>
   );
@@ -569,11 +567,13 @@ function HomeOffersShowcase({
   isRTL,
   onAddToCart,
   hasSelectedCity,
+  cityLabel,
 }: {
   offers: HomeOfferProduct[];
   isRTL: boolean;
   onAddToCart: (product: Product) => void;
   hasSelectedCity: boolean;
+  cityLabel: string;
 }) {
   const prefersReducedMotion = useReducedMotion();
 
@@ -606,7 +606,7 @@ function HomeOffersShowcase({
           <div>
             <span className="hidden items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-black text-cyan-100 md:inline-flex">
               <BadgePercent className="h-4 w-4" />
-              {isRTL ? '4 عروض مختارة الآن' : '4 hand-picked offers'}
+              {isRTL ? `عروض متاحة في ${cityLabel}` : `Offers available in ${cityLabel}`}
             </span>
             <h2 className="text-2xl font-black md:mt-4 md:text-4xl">
               {isRTL ? 'عروضنا' : 'Our offers'}
@@ -664,6 +664,9 @@ function HomeOffersShowcase({
                     <span className="rounded-full bg-[#e8f5ff] px-2 py-1 text-[9px] font-black text-[#075985] sm:text-xs md:px-2.5">
                       {isRTL ? product.brandAr : product.brand}
                     </span>
+                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-700 sm:text-xs md:px-2.5">
+                      {isRTL ? `متاح في ${cityLabel}` : `Available in ${cityLabel}`}
+                    </span>
                     {hasDiscount && (
                       <span className="rounded-full bg-[#0b6fa4] px-2 py-1 text-[9px] font-black text-white shadow-[0_6px_16px_-10px_rgba(11,111,164,0.9)] sm:text-xs md:bg-[#e8f5ff] md:px-2.5 md:text-[#075985] md:shadow-none">
                         {isRTL ? `وفر ${formatSarPrice(savings, true)}` : `Save ${formatSarPrice(savings, false)}`}
@@ -712,6 +715,7 @@ export default function Home() {
   const isRTL = i18n.language === 'ar';
   const { totalItems, addToCart } = useCart();
   const { offerProducts, products: catalogProducts, selectedCity } = useProductCatalog();
+  const selectedCityLabel = selectedCity ? getCityLabel(selectedCity, isRTL) : '';
   const homeOffers = offerProducts
     .filter((product): product is HomeOfferProduct => (
       isOfferProduct(product) && hasFixedPrice(product) && product.isPurchasable && product.inStock
@@ -790,7 +794,7 @@ export default function Home() {
         heroOpacity={heroOpacity}
         isRTL={isRTL}
       />
-      <HomeOffersShowcase offers={homeOffers} isRTL={isRTL} onAddToCart={addToCart} hasSelectedCity={Boolean(selectedCity)} />
+      <HomeOffersShowcase offers={homeOffers} isRTL={isRTL} onAddToCart={addToCart} hasSelectedCity={Boolean(selectedCity)} cityLabel={selectedCityLabel} />
       <DeliveryCoverage isRTL={isRTL} />
       {false ? (
       <motion.section

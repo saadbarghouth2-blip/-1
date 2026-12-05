@@ -10,7 +10,7 @@ import { useCart } from '../context/CartContext';
 import { formatSarPrice } from '../lib/utils';
 import OfferSizeSelector from '../components/OfferSizeSelector';
 import { getDefaultOfferSize, type OfferWaterSize } from '../lib/offerSizes';
-import { getCityDeliveryLabel } from '../lib/cityDelivery';
+import { getCityDeliveryLabel, getCityLabel } from '../lib/cityDelivery';
 
 type AvailableOfferProduct = Product & {
   price: number;
@@ -127,6 +127,8 @@ export default function Offers() {
             </div>
           </div>
         </motion.section>
+
+        {selectedCity ? <section className="mt-5 flex flex-col gap-3 rounded-[1.6rem] border border-emerald-200 bg-emerald-50/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-black text-emerald-700">{isRTL ? 'عروضك حسب موقعك' : 'Offers matched to your location'}</p><h2 className="mt-1 text-lg font-black text-[#153b66]">{isRTL ? `العروض المعروضة الآن متاحة للتوصيل في ${getCityLabel(selectedCity, true)}` : `The offers shown are deliverable in ${getCityLabel(selectedCity, false)}`}</h2></div><Link to="/products" className="inline-flex w-fit items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-800 transition hover:border-emerald-400">{isRTL ? 'تغيير المدينة' : 'Change city'}<ArrowRight className={`h-3.5 w-3.5 ${isRTL ? 'rotate-180' : ''}`} /></Link></section> : null}
 
         {isLoading ? (
           <section aria-busy="true" aria-label={isRTL ? 'جارٍ تحميل العروض الحالية' : 'Loading current offers'} className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

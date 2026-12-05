@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, LocateFixed, MapPin, Navigation, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getCityLabel } from '../lib/cityDelivery';
@@ -10,6 +10,7 @@ export default function DeliveryCityChooser() {
   const {
     selectedCity,
     isCityPreferenceReady,
+    cityLocationStatus,
     setSelectedCity,
     clearSelectedCity,
     availableCities,
@@ -17,7 +18,6 @@ export default function DeliveryCityChooser() {
   } = useProductCatalog();
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const attemptedAutoLocation = useRef(false);
 
   const chooseDeviceLocation = useCallback(() => {
     setIsLocating(true);
@@ -31,18 +31,17 @@ export default function DeliveryCityChooser() {
   }, [isRTL, suggestCityFromDevice]);
 
   useEffect(() => {
-    if (!isCityPreferenceReady || selectedCity || attemptedAutoLocation.current) return;
-    attemptedAutoLocation.current = true;
-    chooseDeviceLocation();
-  }, [chooseDeviceLocation, isCityPreferenceReady, selectedCity]);
+    if (!isCityPreferenceReady || selectedCity || cityLocationStatus !== 'unavailable') return;
+    setLocationError(isRTL ? 'لم نتمكن من تحديد موقعك. برجاء اختيار المدينة لمعرفة المنتجات والعروض المتاحة لك.' : 'We could not determine your location. Please choose your city to see products and offers available for you.');
+  }, [cityLocationStatus, isCityPreferenceReady, isRTL, selectedCity]);
 
   return <section className="mt-5 overflow-hidden rounded-[1.8rem] border border-sky-200 bg-[linear-gradient(110deg,#f9fdff_0%,#eff9ff_56%,#f6fbff_100%)] p-4 shadow-[0_20px_52px_-40px_rgba(8,80,130,0.55)] sm:p-5" aria-label={isRTL ? 'اختيار مدينة التوصيل' : 'Delivery city selection'}>
     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#153b66] text-white shadow-lg shadow-[#153b66]/20"><MapPin className="h-5 w-5" /></span>
         <div>
-          <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-black text-[#153b66] sm:text-lg">{isRTL ? 'حدّد مدينتك لتظهر المنتجات والعروض المتاحة' : 'Choose your city to see available products and offers'}</h2>{selectedCity ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800"><CheckCircle2 className="h-3 w-3" />{isRTL ? `مختار: ${getCityLabel(selectedCity, true)}` : `Selected: ${getCityLabel(selectedCity, false)}`}</span> : <span className="rounded-full bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">{isLocating ? (isRTL ? 'جارٍ تحديد موقعك' : 'Finding your location') : (isRTL ? 'نحتاج مدينتك' : 'City needed')}</span>}</div>
-          <p className="mt-1 text-xs leading-5 text-slate-500">{isRTL ? 'نحاول تحديد موقعك تلقائيًا أولًا. لو ما قدرناش، اختَر المدينة يدويًا عشان تشوف المتاح فيها.' : 'We try to find your city automatically first. If we cannot, choose it manually to see what is available there.'}</p>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-black text-[#153b66] sm:text-lg">{isRTL ? 'حدّد مدينتك لتظهر المنتجات والعروض المتاحة' : 'Choose your city to see available products and offers'}</h2>{selectedCity ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800"><CheckCircle2 className="h-3 w-3" />{isRTL ? `مختار: ${getCityLabel(selectedCity, true)}` : `Selected: ${getCityLabel(selectedCity, false)}`}</span> : <span className="rounded-full bg-sky-100 px-2 py-1 text-[10px] font-black text-sky-800">{isLocating || cityLocationStatus === 'checking' ? (isRTL ? 'جارٍ تحديد موقعك' : 'Finding your location') : (isRTL ? 'نحتاج مدينتك' : 'City needed')}</span>}</div>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{isRTL ? 'نحدد موقعك تلقائيًا من أول فتح المتجر، ثم نعرض فقط المنتجات والعروض المتاحة لمدينتك.' : 'We detect your city when the store opens, then show only products and offers available there.'}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2 lg:shrink-0">

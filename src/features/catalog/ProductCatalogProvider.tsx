@@ -52,6 +52,7 @@ type ProductCatalogContextValue = {
   getCatalogGroupById: (groupId: CatalogGroupId) => CatalogGroupDefinition | undefined;
   selectedCity: DeliveryCity | null;
   isCityPreferenceReady: boolean;
+  cityLocationStatus: 'checking' | 'matched' | 'unavailable';
   setSelectedCity: (city: DeliveryCity) => void;
   clearSelectedCity: () => void;
   availableCities: typeof DELIVERY_CITY_OPTIONS;
@@ -123,15 +124,16 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [selectedCity, setSelectedCityState] = useState<DeliveryCity | null>(null);
   const [isCityPreferenceReady, setCityPreferenceReady] = useState(false);
+  const [cityLocationStatus, setCityLocationStatus] = useState<'checking' | 'matched' | 'unavailable'>('checking');
 
   useEffect(() => {
     const savedCity = window.localStorage.getItem(CITY_PREFERENCE_KEY) as DeliveryCity | null;
     if (savedCity && DELIVERY_CITY_OPTIONS.some((city) => city.id === savedCity)) {
       setSelectedCityState(savedCity);
       setCityPreferenceReady(true);
-      return;
+    } else {
+      setCityPreferenceReady(true);
     }
-    setCityPreferenceReady(true);
   }, []);
 
   const setSelectedCity = useCallback((city: DeliveryCity) => {
@@ -146,19 +148,34 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
 
   const suggestCityFromDevice = useCallback(() => new Promise<DeliveryCity | null>((resolve, reject) => {
     if (!navigator.geolocation) {
+      setCityLocationStatus('unavailable');
       resolve(null);
       return;
     }
+    setCityLocationStatus('checking');
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const city = suggestDeliveryCity(position.coords.latitude, position.coords.longitude);
-        if (city) setSelectedCity(city);
+        if (city) {
+          setSelectedCity(city);
+          setCityLocationStatus('matched');
+        } else {
+          setCityLocationStatus('unavailable');
+        }
         resolve(city);
       },
-      reject,
+      (error) => {
+        setCityLocationStatus('unavailable');
+        reject(error);
+      },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
     );
   }), [setSelectedCity]);
+
+  useEffect(() => {
+    if (!isCityPreferenceReady) return;
+    void suggestCityFromDevice().catch(() => undefined);
+  }, [isCityPreferenceReady, suggestCityFromDevice]);
 
   const refreshProducts = useCallback(async () => {
     if (!isSupabaseConfigured()) {
@@ -287,12 +304,13 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
       getCatalogGroupById: (groupId) => catalogGroups.find((group) => group.id === groupId),
       selectedCity,
       isCityPreferenceReady,
+      cityLocationStatus,
       setSelectedCity,
       clearSelectedCity,
       availableCities: availableCities.length > 0 ? availableCities : enabledDeliveryCities(),
       suggestCityFromDevice,
     };
-  }, [allProducts, clearSelectedCity, error, isCityPreferenceReady, isFallback, isLoading, refreshProducts, selectedCity, setSelectedCity, suggestCityFromDevice]);
+  }, [allProducts, cityLocationStatus, clearSelectedCity, error, isCityPreferenceReady, isFallback, isLoading, refreshProducts, selectedCity, setSelectedCity, suggestCityFromDevice]);
 
   return (
     <ProductCatalogContext.Provider value={value}>
