@@ -568,12 +568,25 @@ function HomeOffersShowcase({
   offers,
   isRTL,
   onAddToCart,
+  hasSelectedCity,
 }: {
   offers: HomeOfferProduct[];
   isRTL: boolean;
   onAddToCart: (product: Product) => void;
+  hasSelectedCity: boolean;
 }) {
   const prefersReducedMotion = useReducedMotion();
+
+  if (!hasSelectedCity) {
+    return <section className="relative overflow-hidden bg-[#f4f9fc] py-10 text-slate-900 md:bg-[#071d35] md:py-16 md:text-white">
+      <div className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
+        <span className="inline-flex items-center gap-2 rounded-full bg-sky-100 px-4 py-2 text-xs font-black text-[#075985] md:bg-cyan-300/15 md:text-cyan-100"><BadgePercent className="h-4 w-4" />{isRTL ? 'عروض حسب المدينة' : 'City-based offers'}</span>
+        <h2 className="mt-4 text-2xl font-black md:text-4xl">{isRTL ? 'حدّد مدينتك أولًا لتشوف العروض المتاحة لك' : 'Choose your city first to see available offers'}</h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-600 md:text-base md:text-slate-300">{isRTL ? 'العروض تختلف من مدينة لمدينة، لذلك بنعرض لك فقط العروض المتاحة للتوصيل في منطقتك.' : 'Offers vary by city, so we only show offers that can be delivered to your area.'}</p>
+        <Link to="/products" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#075985] px-5 py-3 text-sm font-black text-white transition hover:bg-[#064b70] md:bg-cyan-400 md:text-[#071d35] md:hover:bg-cyan-300"><span>{isRTL ? 'حدّد مدينتك من المنتجات' : 'Choose your city in Products'}</span><ArrowRight className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} /></Link>
+      </div>
+    </section>;
+  }
 
   if (offers.length === 0) {
     return null;
@@ -698,7 +711,7 @@ export default function Home() {
   const heroRef = useRef<HTMLDivElement>(null);
   const isRTL = i18n.language === 'ar';
   const { totalItems, addToCart } = useCart();
-  const { offerProducts, products: catalogProducts } = useProductCatalog();
+  const { offerProducts, products: catalogProducts, selectedCity } = useProductCatalog();
   const homeOffers = offerProducts
     .filter((product): product is HomeOfferProduct => (
       isOfferProduct(product) && hasFixedPrice(product) && product.isPurchasable && product.inStock
@@ -777,7 +790,7 @@ export default function Home() {
         heroOpacity={heroOpacity}
         isRTL={isRTL}
       />
-      <HomeOffersShowcase offers={homeOffers} isRTL={isRTL} onAddToCart={addToCart} />
+      <HomeOffersShowcase offers={homeOffers} isRTL={isRTL} onAddToCart={addToCart} hasSelectedCity={Boolean(selectedCity)} />
       <DeliveryCoverage isRTL={isRTL} />
       {false ? (
       <motion.section

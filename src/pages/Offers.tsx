@@ -35,8 +35,8 @@ export default function Offers() {
   const [selectedSizes, setSelectedSizes] = useState<Record<string, OfferWaterSize>>({});
 
   const availableOffers = useMemo(
-    () => offerProducts.filter(isAvailableOfferProduct),
-    [offerProducts],
+    () => selectedCity ? offerProducts.filter(isAvailableOfferProduct) : [],
+    [offerProducts, selectedCity],
   );
 
   const totalSavings = availableOffers.reduce((sum, product) => (
@@ -131,6 +131,13 @@ export default function Offers() {
         {isLoading ? (
           <section aria-busy="true" aria-label={isRTL ? 'جارٍ تحميل العروض الحالية' : 'Loading current offers'} className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }, (_, index) => <div key={index} className="h-[29rem] animate-pulse rounded-[2rem] border border-sky-100 bg-white p-5"><div className="h-56 rounded-[1.4rem] bg-sky-50" /><div className="mt-5 h-5 w-3/4 rounded bg-slate-100" /><div className="mt-3 h-4 w-1/2 rounded bg-slate-100" /><div className="mt-8 h-12 rounded-xl bg-sky-50" /></div>)}
+          </section>
+        ) : !selectedCity ? (
+          <section className="mt-10 rounded-[2rem] border border-sky-100 bg-white p-8 text-center shadow-[0_24px_70px_-44px_rgba(15,23,42,0.45)]">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-sky-50 text-[#075985]"><Tags className="h-6 w-6" /></div>
+            <h2 className="mt-4 text-2xl font-bold text-slate-900">{isRTL ? 'حدد مدينتك أولًا' : 'Choose your city first'}</h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-500 sm:text-base">{isRTL ? 'العروض تختلف حسب المدينة. افتح صفحة المنتجات وحدد مدينتك أو اسمح بتحديد الموقع، وسنعرض لك العروض المتاحة للتوصيل عندك فقط.' : 'Offers vary by city. Open Products, select your city or allow location, and we will show only deliverable offers for your area.'}</p>
+            <Link to="/products" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#075985] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#064b70]"><span>{isRTL ? 'تحديد المدينة من المنتجات' : 'Choose city in Products'}</span><ArrowRight className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} /></Link>
           </section>
         ) : availableOffers.length === 0 ? (
           <section className="mt-10 rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_70px_-44px_rgba(15,23,42,0.45)]">

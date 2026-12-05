@@ -51,6 +51,7 @@ type ProductCatalogContextValue = {
   getCatalogGroupBySlug: (slug: string) => CatalogGroupDefinition | undefined;
   getCatalogGroupById: (groupId: CatalogGroupId) => CatalogGroupDefinition | undefined;
   selectedCity: DeliveryCity | null;
+  isCityPreferenceReady: boolean;
   setSelectedCity: (city: DeliveryCity) => void;
   clearSelectedCity: () => void;
   availableCities: typeof DELIVERY_CITY_OPTIONS;
@@ -121,13 +122,16 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
   const [isFallback, setIsFallback] = useState(!isRemoteCatalogConfigured);
   const [error, setError] = useState<string | null>(null);
   const [selectedCity, setSelectedCityState] = useState<DeliveryCity | null>(null);
+  const [isCityPreferenceReady, setCityPreferenceReady] = useState(false);
 
   useEffect(() => {
     const savedCity = window.localStorage.getItem(CITY_PREFERENCE_KEY) as DeliveryCity | null;
     if (savedCity && DELIVERY_CITY_OPTIONS.some((city) => city.id === savedCity)) {
       setSelectedCityState(savedCity);
+      setCityPreferenceReady(true);
       return;
     }
+    setCityPreferenceReady(true);
   }, []);
 
   const setSelectedCity = useCallback((city: DeliveryCity) => {
@@ -282,12 +286,13 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
       getCatalogGroupBySlug: (slug) => catalogGroups.find((group) => group.slug === slug),
       getCatalogGroupById: (groupId) => catalogGroups.find((group) => group.id === groupId),
       selectedCity,
+      isCityPreferenceReady,
       setSelectedCity,
       clearSelectedCity,
       availableCities: availableCities.length > 0 ? availableCities : enabledDeliveryCities(),
       suggestCityFromDevice,
     };
-  }, [allProducts, clearSelectedCity, error, isFallback, isLoading, refreshProducts, selectedCity, setSelectedCity, suggestCityFromDevice]);
+  }, [allProducts, clearSelectedCity, error, isCityPreferenceReady, isFallback, isLoading, refreshProducts, selectedCity, setSelectedCity, suggestCityFromDevice]);
 
   return (
     <ProductCatalogContext.Provider value={value}>
