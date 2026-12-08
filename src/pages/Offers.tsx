@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { motion, useInView } from 'framer-motion';
-import { ArrowRight, BadgePercent, Package, ShoppingCart, Tags, Truck } from 'lucide-react';
+import { ArrowRight, BadgePercent, Package, ShoppingCart, Tags } from 'lucide-react';
 import { hasFixedPrice, isOfferProduct, type Product } from '../data/products';
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 import ProductImage from '../components/ProductImage';
@@ -10,7 +10,7 @@ import { useCart } from '../context/CartContext';
 import { formatSarPrice } from '../lib/utils';
 import OfferSizeSelector from '../components/OfferSizeSelector';
 import { getDefaultOfferSize, type OfferWaterSize } from '../lib/offerSizes';
-import { getCityDeliveryLabel, getCityLabel } from '../lib/cityDelivery';
+import { getCityLabel } from '../lib/cityDelivery';
 
 type AvailableOfferProduct = Product & {
   price: number;
@@ -215,19 +215,13 @@ export default function Offers() {
                       </span>
                     )}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-[#087da1]">
-                    {hasDiscount && (
-                      <span>{isRTL
+                  {hasDiscount ? (
+                    <div className="mt-2 text-sm font-semibold text-[#087da1]">
+                      {isRTL
                         ? `توفر ${formatSarPrice(savings, isRTL)} على هذا المقاس`
-                        : `Save ${formatSarPrice(savings, isRTL)} on this pack`}</span>
-                    )}
-                    <span className="inline-flex items-center gap-1.5">
-                      <Truck className="h-4 w-4" />
-                      {selectedCity
-                        ? getCityDeliveryLabel(product, selectedCity, isRTL)
-                        : (isRTL ? 'حدد مدينة التوصيل' : 'Choose delivery city')}
-                    </span>
-                  </div>
+                        : `Save ${formatSarPrice(savings, isRTL)} on this pack`}
+                    </div>
+                  ) : null}
 
                   <div className="mt-4 rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
                     <OfferSizeSelector

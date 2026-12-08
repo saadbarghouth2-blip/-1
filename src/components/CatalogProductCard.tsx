@@ -6,8 +6,6 @@ import { hasFixedPrice, isDiscountedProduct } from '../data/products';
 import { buildWhatsAppMessageLink } from '../lib/contact';
 import { cn, formatSarPrice } from '../lib/utils';
 import ProductImage from './ProductImage';
-import { getCityDeliveryLabel } from '../lib/cityDelivery';
-import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 
 interface CatalogProductCardProps {
   product: Product;
@@ -24,7 +22,6 @@ export default function CatalogProductCard({
   groupBadge,
   className,
 }: CatalogProductCardProps) {
-  const { selectedCity } = useProductCatalog();
   const prefersReducedMotion = useReducedMotion();
   const hasPrice = hasFixedPrice(product);
   const hasDiscount = isDiscountedProduct(product);
@@ -130,11 +127,6 @@ export default function CatalogProductCard({
               {isRTL ? 'اسأل عن السعر' : 'Ask for price'}
             </span>
           )}
-        </div>
-
-        <div className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-800 min-[430px]:text-[11px]">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500" />
-          <span className="truncate">{selectedCity ? getCityDeliveryLabel(product, selectedCity, isRTL) : (isRTL ? 'حدد المدينة لمعرفة التوصيل' : 'Choose city for delivery')}</span>
         </div>
 
         <div className="mt-2.5 flex flex-col gap-2 min-[430px]:mt-3 sm:flex-row">

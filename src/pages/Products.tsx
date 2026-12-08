@@ -45,7 +45,7 @@ export default function Products() {
         quoteCount: groupProducts.filter((product) => product.pricingMode === 'quote').length,
       };
     })
-  ), []);
+  ), [catalogGroups, getCatalogProductsByGroup]);
 
   const sizeQuickLinks = useMemo(() => (
     productSizeOptions.reduce<Array<{
@@ -80,7 +80,7 @@ export default function Products() {
 
       return collection;
     }, [])
-  ), []);
+  ), [catalogGroups, products]);
 
   const renderDesktopSection = (
     groupId: string,
@@ -239,7 +239,7 @@ export default function Products() {
 
         <DeliveryCityChooser />
 
-        <section className="mt-5 rounded-[1.8rem] border border-slate-200 bg-white p-4 shadow-[0_20px_60px_-36px_rgba(15,23,42,0.2)] sm:p-5">
+        <section id="city-products" className="mt-5 scroll-mt-24 rounded-[1.8rem] border border-slate-200 bg-white p-4 shadow-[0_20px_60px_-36px_rgba(15,23,42,0.2)] sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-lg font-black text-slate-900 sm:text-xl">

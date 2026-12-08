@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, LocateFixed, MapPin, Navigation, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { getCityLabel } from '../lib/cityDelivery';
+import type { DeliveryCity } from '../lib/deliveryRules';
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 
 export default function DeliveryCityChooser() {
   const { i18n } = useTranslation();
+  const navigate = useNavigate();
   const isRTL = i18n.language === 'ar';
   const {
     selectedCity,
@@ -18,6 +21,15 @@ export default function DeliveryCityChooser() {
   } = useProductCatalog();
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+
+  const openCityProducts = useCallback((cityId: DeliveryCity) => {
+    setSelectedCity(cityId);
+    setLocationError(null);
+    navigate(`/products?city=${cityId}#city-products`);
+    window.setTimeout(() => {
+      document.getElementById('city-products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }, [navigate, setSelectedCity]);
 
   const chooseDeviceLocation = useCallback(() => {
     setIsLocating(true);
@@ -53,7 +65,7 @@ export default function DeliveryCityChooser() {
     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
       {availableCities.map((city) => {
         const active = selectedCity === city.id;
-        return <button key={city.id} type="button" onClick={() => setSelectedCity(city.id)} className={`min-h-16 rounded-xl border px-2 py-2.5 text-center text-xs font-black transition ${active ? 'border-[#153b66] bg-[#153b66] text-white shadow-lg shadow-[#153b66]/20' : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50'}`}>
+        return <button key={city.id} type="button" onClick={() => openCityProducts(city.id)} className={`min-h-16 rounded-xl border px-2 py-2.5 text-center text-xs font-black transition ${active ? 'border-[#153b66] bg-[#153b66] text-white shadow-lg shadow-[#153b66]/20' : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50'}`}>
           {isRTL ? city.labelAr : city.labelEn}
           <span className={`mt-1 block text-[0.62rem] font-bold ${active ? 'text-sky-100' : 'text-slate-400'}`}>{active ? (isRTL ? 'المعروض الآن' : 'Showing now') : (isRTL ? 'عرض المتاح' : 'View available')}</span>
         </button>;
