@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { 
   ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation, ShieldCheck
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
-import { createWebCheckoutReference, saveWebCheckoutDraft } from '../lib/webCheckoutDraft';
+import { saveWebCheckoutDraft } from '../lib/webCheckoutDraft';
+import { clearCheckoutAttempt, getCheckoutAttempt, saveCheckoutAttempt } from '../lib/checkoutAttempt';
 import { loadExternalScript, loadExternalStylesheet } from '../lib/externalAssets';
 import {
   BANK_TRANSFER_DETAILS,
@@ -38,7 +39,7 @@ import {
 } from '../lib/deliveryRules';
 import ProductImage from '../components/ProductImage';
 import { isOfferProduct } from '../data/products';
-import { downloadInvoice, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+import { downloadInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
 import { getProductCityDeliveryRule, isProductAvailableInCity } from '../lib/cityDelivery';
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 
@@ -64,10 +65,11 @@ const MAX_ACCEPTABLE_LOCATION_ACCURACY_METERS = 150;
 export default function Checkout() {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
-  const { items, totalPrice, totalItems, totalCartons } = useCart();
+  const { items, totalPrice, totalItems, totalCartons, clearCart } = useCart();
   const { isConfigured, session, profile, openAccountDialog } = useWebAuth();
   const { selectedCity } = useProductCatalog();
   const isRTL = i18n.language === 'ar';
+  const reduceConfirmationMotion = useReducedMotion();
 
   const mapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
@@ -117,14 +119,41 @@ export default function Checkout() {
   const [mapLoadError, setMapLoadError] = useState('');
 
   const [orderRecordNotice, setOrderRecordNotice] = useState('');
-  const [confirmedOrderChannel, setConfirmedOrderChannel] = useState<'whatsapp' | 'email' | null>(null);
+  const [checkoutAttempt] = useState(() => getCheckoutAttempt(JSON.stringify(
+    items.map((item) => [item.product.id, item.quantity, item.selectedSize ?? null, item.product.price]),
+  )));
+  const [confirmedOrderChannel, setConfirmedOrderChannel] = useState<'whatsapp' | 'email' | null>(checkoutAttempt.confirmedChannel ?? null);
   const [isRecordingOrder, setIsRecordingOrder] = useState(false);
   const [invoiceDownloadFormat, setInvoiceDownloadFormat] = useState<InvoiceDownloadFormat | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash_on_delivery');
   const [isAwaitingNgeniusConfirmation] = useState(
     () => new URLSearchParams(window.location.search).get('payment') === 'ngenius',
   );
-  const [orderReference] = useState(() => createWebCheckoutReference());
+  const orderReference = checkoutAttempt.reference;
+  // A synchronous guard also covers clicks before React renders disabled buttons.
+  const submissionInFlightRef = useRef(false);
+  const submittedOrderRef = useRef(Boolean(checkoutAttempt.confirmedChannel));
+  const recordedOrderRef = useRef(false);
+  const orderEmailSentRef = useRef(false);
+
+  const finishConfirmedOrder = () => {
+    clearCheckoutAttempt();
+    clearCart();
+    navigate('/', { replace: true });
+  };
+
+  const confirmSubmittedOrder = (channel: 'email' | 'whatsapp') => {
+    submittedOrderRef.current = true;
+    saveCheckoutAttempt({ ...checkoutAttempt, confirmedChannel: channel });
+    setConfirmedOrderChannel(channel);
+  };
+
+  useEffect(() => {
+    if (!confirmedOrderChannel) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [confirmedOrderChannel]);
 
   const deliveryRule = getCartDeliveryRuleState(items);
   const unavailableCityItems = items.filter((item) => !isProductAvailableInCity(item.product, formData.city));
@@ -438,6 +467,7 @@ export default function Checkout() {
   };
 
   const recordSubmittedOrder = async (channel: 'whatsapp' | 'email' | 'online') => {
+    if (recordedOrderRef.current) return;
     const draft = saveCurrentOrderDraft();
 
     if (!isConfigured) {
@@ -454,9 +484,11 @@ export default function Checkout() {
         paymentStatus: paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid',
       },
     );
+    recordedOrderRef.current = true;
   };
 
   const handleOnlinePayment = async () => {
+    if (submissionInFlightRef.current || submittedOrderRef.current) return;
     if (!deliveryRule.canDeliver) {
       navigate('/cart');
       return;
@@ -472,6 +504,7 @@ export default function Checkout() {
       return;
     }
 
+    submissionInFlightRef.current = true;
     setIsRecordingOrder(true);
     setOrderRecordNotice('');
     try {
@@ -485,10 +518,12 @@ export default function Checkout() {
         ? 'تعذر فتح صفحة الدفع الآمن الآن. لم يتم خصم أي مبلغ؛ جرّب مرة أخرى أو اختر طريقة دفع أخرى.'
         : 'The secure payment page could not be opened. No amount has been charged; please try again or choose another payment method.');
       setIsRecordingOrder(false);
+      submissionInFlightRef.current = false;
     }
   };
 
   const handleWhatsAppOrder = () => {
+    if (submissionInFlightRef.current || submittedOrderRef.current) return;
     if (!deliveryRule.canDeliver) {
       navigate('/cart');
       return;
@@ -502,13 +537,14 @@ export default function Checkout() {
     const whatsappLink = buildCurrentOrderWhatsAppLink();
     saveCurrentOrderDraft();
 
+    submissionInFlightRef.current = true;
     setIsRecordingOrder(true);
     setOrderRecordNotice('');
     if (isConfigured) {
       void recordSubmittedOrder('whatsapp')
         .then(() => {
           setOrderRecordNotice(isRTL ? 'تم تسجيل الطلب في لوحة المبيعات.' : 'The order was saved to the sales dashboard.');
-          setConfirmedOrderChannel('whatsapp');
+          confirmSubmittedOrder('whatsapp');
         })
         .catch((error) => {
           console.error('Unable to record the submitted website order.', error);
@@ -518,9 +554,13 @@ export default function Checkout() {
               : 'WhatsApp opened, but the order could not be saved. You can retry without duplicating it.',
           );
         })
-        .finally(() => setIsRecordingOrder(false));
+        .finally(() => {
+          submissionInFlightRef.current = false;
+          setIsRecordingOrder(false);
+        });
     } else {
       setIsRecordingOrder(false);
+      submissionInFlightRef.current = false;
       setOrderRecordNotice(
         isRTL
           ? 'تم فتح واتساب، لكن تسجيل المبيعات يحتاج تفعيل اتصال Supabase.'
@@ -538,6 +578,7 @@ export default function Checkout() {
   };
 
   const handleEmailOrder = async () => {
+    if (submissionInFlightRef.current || submittedOrderRef.current) return;
     if (!deliveryRule.canDeliver) {
       navigate('/cart');
       return;
@@ -548,11 +589,15 @@ export default function Checkout() {
       return;
     }
 
+    submissionInFlightRef.current = true;
     setIsRecordingOrder(true);
     setOrderRecordNotice('');
 
     try {
-      await sendOrderEmail(buildCurrentOrderPayload());
+      if (!orderEmailSentRef.current) {
+        await sendOrderEmail(buildCurrentOrderPayload());
+        orderEmailSentRef.current = true;
+      }
 
       setOrderRecordNotice(
         isRTL
@@ -565,7 +610,7 @@ export default function Checkout() {
       );
 
       await recordSubmittedOrder('email');
-      setConfirmedOrderChannel('email');
+      confirmSubmittedOrder('email');
     } catch (error) {
       console.error('Unable to send the order with EmailJS.', error);
       setOrderRecordNotice(
@@ -574,6 +619,7 @@ export default function Checkout() {
           : 'The order could not be confirmed completely. Try again or send it through WhatsApp.',
       );
     } finally {
+      submissionInFlightRef.current = false;
       setIsRecordingOrder(false);
     }
   };
@@ -1221,29 +1267,61 @@ export default function Checkout() {
       <AnimatePresence>
         {confirmedOrderChannel && (
           <motion.div
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-[#071c32]/65 p-4 backdrop-blur-sm"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            role="dialog" aria-modal="true" aria-labelledby="order-confirmed-title"
+            transition={{ duration: reduceConfirmationMotion ? 0 : 0.2 }}
+            role="dialog" aria-modal="true" aria-labelledby="order-confirmed-title" aria-describedby="order-confirmed-description"
+            onKeyDown={(event) => {
+              if (event.key !== 'Tab') return;
+              const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+              const first = buttons[0];
+              const last = buttons[buttons.length - 1];
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault(); last?.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault(); first?.focus();
+              }
+            }}
           >
             <motion.section
-              initial={{ opacity: 0, scale: 0.94, y: 18 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md overflow-hidden rounded-[2rem] bg-white text-center shadow-2xl"
+              initial={{ opacity: 0, scale: reduceConfirmationMotion ? 1 : 0.96, y: reduceConfirmationMotion ? 0 : 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: reduceConfirmationMotion ? 1 : 0.98 }}
+              transition={{ duration: reduceConfirmationMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-[1.75rem] border border-white/60 bg-white text-center shadow-[0_28px_100px_-20px_rgba(0,0,0,0.5)]"
               dir={isRTL ? 'rtl' : 'ltr'}
             >
-              <div className="bg-[#153b66] px-6 py-7 text-white">
-                <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white/15"><CheckCircle2 className="h-8 w-8" /></span>
-                <h2 id="order-confirmed-title" className="mt-4 text-2xl font-black">{isRTL ? 'تم تأكيد طلبك بنجاح' : 'Your order was confirmed'}</h2>
+              <div className="border-b border-sky-100 bg-[#f0f9fc] px-5 pb-6 pt-7 sm:px-7">
+                <motion.div
+                  className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-emerald-200 bg-white shadow-[0_8px_24px_-14px_rgba(5,150,105,0.5)]"
+                  initial={{ scale: reduceConfirmationMotion ? 1 : 0.75, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: reduceConfirmationMotion ? 0 : 0.12, duration: reduceConfirmationMotion ? 0 : 0.35 }}
+                  aria-hidden="true"
+                >
+                  <svg viewBox="0 0 48 48" className="h-11 w-11 fill-none text-emerald-600">
+                    <motion.path d="M11 25l9 9 18-20" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: reduceConfirmationMotion ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: reduceConfirmationMotion ? 0 : 0.28, duration: reduceConfirmationMotion ? 0 : 0.4, ease: 'easeOut' }} />
+                  </svg>
+                </motion.div>
+                <h2 id="order-confirmed-title" className="mt-5 text-[1.4rem] font-black leading-relaxed text-[#153b66] sm:text-2xl">{isRTL ? 'تم تأكيد طلبك بنجاح' : 'Your order was confirmed'}</h2>
+                <p className="mt-1 text-sm text-slate-600">{isRTL ? 'شكرًا لاختيارك متجر ريق' : 'Thank you for choosing Riq Store'}</p>
               </div>
-              <div className="p-6">
-                <p className="text-sm leading-7 text-slate-600">{isRTL ? 'احتفظ برقم الطلب للمتابعة مع فريقنا.' : 'Keep this order reference for follow-up with our team.'}</p>
-                <p dir="ltr" className="mt-4 rounded-2xl bg-sky-50 px-4 py-3 font-mono text-lg font-black tracking-wide text-[#153b66]">#{orderReference.slice(-8).toUpperCase()}</p>
-                <p className="mt-5 text-sm leading-7 text-slate-600">
+              <motion.div className="px-5 py-5 sm:px-7 sm:py-6" initial={{ opacity: 0, y: reduceConfirmationMotion ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceConfirmationMotion ? 0 : 0.2, duration: reduceConfirmationMotion ? 0 : 0.3 }}>
+                <div className="rounded-2xl border border-sky-100 bg-sky-50/60 px-4 py-4">
+                  <p className="text-xs font-bold text-slate-500">{isRTL ? 'رقم طلبك' : 'Your order number'}</p>
+                  <p dir="ltr" className="mt-2 font-mono text-2xl font-black tracking-wider text-[#153b66]">#{formatShortOrderReference(orderReference)}</p>
+                  <p className="mt-2 text-xs leading-6 text-slate-600">{isRTL ? 'احتفظ بهذا الرقم لمتابعة طلبك معنا.' : 'Keep this reference to follow up with our team.'}</p>
+                </div>
+                <p id="order-confirmed-description" className="mt-4 text-sm leading-7 text-slate-600">
                   {confirmedOrderChannel === 'whatsapp'
                     ? (isRTL ? 'تم فتح واتساب لإرسال تفاصيل الطلب ومتابعته مع خدمة العملاء.' : 'WhatsApp has been opened to send and follow up on your order.')
                     : (isRTL ? 'تم إرسال الطلب، وسنراجع التفاصيل ونتواصل معك عند الحاجة.' : 'Your order was sent. We will review the details and contact you if needed.')}
                 </p>
-                <button type="button" onClick={() => setConfirmedOrderChannel(null)} className="mt-6 w-full rounded-xl bg-[#153b66] px-5 py-3 text-sm font-black text-white transition hover:bg-[#0f2f53]">{isRTL ? 'متابعة التسوق' : 'Continue shopping'}</button>
-              </div>
+                <div className="mt-4 flex items-center justify-center gap-4 border-t border-slate-100 pt-4">
+                  <button type="button" disabled={invoiceDownloadFormat !== null} onClick={() => void handleInvoiceDownload('pdf')} className="inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#153b66] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><FileText className="h-4 w-4" />{isRTL ? 'تنزيل الفاتورة PDF' : 'Download PDF invoice'}</button>
+                  <button type="button" disabled={invoiceDownloadFormat !== null} onClick={() => void handleInvoiceDownload('png')} className="inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#153b66] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><ImageIcon className="h-4 w-4" />{isRTL ? 'حفظ صورة' : 'Save image'}</button>
+                </div>
+                <button autoFocus type="button" onClick={finishConfirmedOrder} className="mt-3 min-h-12 w-full rounded-xl bg-[#153b66] px-5 py-3 text-base font-black text-white transition hover:bg-[#0f2f53] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 active:scale-[0.99] motion-reduce:transform-none">{isRTL ? 'حسنًا' : 'OK'}</button>
+              </motion.div>
             </motion.section>
           </motion.div>
         )}

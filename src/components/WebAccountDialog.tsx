@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clock3, LoaderCircle, LogOut, Mail, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
@@ -17,6 +17,12 @@ function isNetworkAccountError(error: unknown) {
 }
 
 function formatAccountError(error: unknown, isRTL: boolean, fallback: string) {
+  const authError = error as { code?: string; status?: number; message?: string } | null;
+  if (authError?.status === 429 || /rate.limit|too many requests/i.test(authError?.message ?? '') || /over_.*rate_limit/.test(authError?.code ?? '')) {
+    return isRTL
+      ? 'خدمة إرسال أكواد الدخول مشغولة مؤقتًا. يمكنك إكمال طلبك كضيف بدون تسجيل، أو محاولة الدخول لاحقًا.'
+      : 'Sign-in email is temporarily unavailable. You can complete your order as a guest or try signing in later.';
+  }
   if (isNetworkAccountError(error)) {
     return isRTL
       ? 'تعذر الاتصال بخدمة الحسابات الآن. يمكنك إكمال الطلب كضيف، ويجب التأكد من رابط Supabase في إعدادات النشر.'
@@ -52,7 +58,18 @@ export default function WebAccountDialog() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const otpRequestInFlight = useRef(false);
+  const [otpRetryAt, setOtpRetryAt] = useState(0);
+  const [otpRetrySeconds, setOtpRetrySeconds] = useState(0);
   const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    const update = () => setOtpRetrySeconds(Math.max(0, Math.ceil((otpRetryAt - Date.now()) / 1000)));
+    update();
+    if (!otpRetryAt) return;
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpRetryAt]);
 
   useEffect(() => {
     if (!isDialogOpen) {
@@ -94,18 +111,21 @@ export default function WebAccountDialog() {
   }
 
   const handleSendOtp = async () => {
+    if (otpRequestInFlight.current || Date.now() < otpRetryAt) return;
     const normalizedEmail = email.trim().toLowerCase();
     if (!isValidEmail(normalizedEmail)) {
       setError(isRTL ? 'اكتب بريدًا إلكترونيًا صحيحًا.' : 'Enter a valid email address.');
       return;
     }
 
+    otpRequestInFlight.current = true;
     setLoading(true);
     setError('');
     setMessage('');
 
     try {
       await requestEmailOtp(normalizedEmail);
+      setOtpRetryAt(Date.now() + 60000);
       setEmail(normalizedEmail);
       setStep('otp');
       setMessage(
@@ -114,6 +134,7 @@ export default function WebAccountDialog() {
           : `We sent a verification code to ${normalizedEmail}.`,
       );
     } catch (requestError) {
+      setOtpRetryAt(Date.now() + 60000);
       setError(
         formatAccountError(
           requestError,
@@ -122,6 +143,7 @@ export default function WebAccountDialog() {
         ),
       );
     } finally {
+      otpRequestInFlight.current = false;
       setLoading(false);
     }
   };
@@ -466,11 +488,11 @@ export default function WebAccountDialog() {
                       onClick={() => {
                         void handleSendOtp();
                       }}
-                      disabled={loading}
+                      disabled={loading || otpRetrySeconds > 0}
                       className="inline-flex items-center justify-center gap-2 rounded-full bg-[#153b66] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#0f2f53] disabled:cursor-wait disabled:opacity-70"
                     >
                       {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-                      <span>{loading ? (isRTL ? 'جارٍ الإرسال' : 'Sending') : (isRTL ? 'إرسال الكود' : 'Send code')}</span>
+                      <span>{loading ? (isRTL ? 'جارٍ الإرسال' : 'Sending') : otpRetrySeconds > 0 ? (isRTL ? `إعادة المحاولة بعد ${otpRetrySeconds} ثانية` : `Retry in ${otpRetrySeconds}s`) : (isRTL ? 'إرسال الكود' : 'Send code')}</span>
                     </button>
                   ) : (
                     <>
@@ -501,6 +523,9 @@ export default function WebAccountDialog() {
                     </>
                   )}
                 </div>
+                <button type="button" onClick={closeAccountDialog} className="mt-4 w-full rounded-full border border-slate-200 px-5 py-3 text-sm font-bold text-[#153b66] transition hover:bg-slate-50">
+                  {isRTL ? 'متابعة التسوق كضيف بدون تسجيل' : 'Continue shopping as a guest'}
+                </button>
               </div>
 
               <div className="rounded-[1.8rem] border border-white/80 bg-[linear-gradient(135deg,#153b66,#1f4f7b_52%,#2b648c)] p-5 text-white shadow-[0_28px_80px_-50px_rgba(15,23,42,0.42)]">
