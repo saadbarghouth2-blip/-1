@@ -38,7 +38,7 @@ export default function Navigation() {
   const { i18n } = useTranslation();
   const location = useLocation();
   const { totalItems } = useCart();
-  const { authReady, isConfigured, session, openAccountDialog } = useWebAuth();
+  const { authReady, isConfigured, session, profile, openAccountDialog } = useWebAuth();
   const prefersReducedMotion = useReducedMotion();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -205,7 +205,7 @@ export default function Navigation() {
   const accountLabel = !authReady
     ? (isRTL ? 'الحساب' : 'Account')
     : session
-      ? (isRTL ? 'حسابي' : 'My Account')
+      ? (profile?.fullName?.trim() || (isRTL ? 'حسابي' : 'My Account'))
       : (isRTL ? 'سجّل' : 'Sign in');
 
   return (
@@ -284,10 +284,11 @@ export default function Navigation() {
                     type="button"
                     whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
                     onClick={openAccountDialog}
+                    title={accountLabel}
                     className={`hidden items-center gap-2 rounded-full border px-2.5 py-1.5 text-xs font-bold tracking-[0.01em] transition-all md:inline-flex sm:text-sm ${actionButtonClassName}`}
                   >
-                    <UserRound className="h-4 w-4" />
-                    <span>{accountLabel}</span>
+                    <UserRound className="h-4 w-4 shrink-0" />
+                    <span className="max-w-[7rem] truncate xl:max-w-[9rem]">{accountLabel}</span>
                   </motion.button>
                 ) : null}
 
@@ -532,7 +533,7 @@ export default function Navigation() {
                         <UserRound className="h-5 w-5" />
                       </div>
                       <div className="min-w-0 flex-1 text-start">
-                        <p className="text-sm font-bold">{accountLabel}</p>
+                        <p className="truncate text-sm font-bold" title={accountLabel}>{accountLabel}</p>
                         <p className="mt-1 text-xs text-slate-400">
                           {session
                             ? (isRTL ? 'افتح حسابك وطلباتك المحفوظة' : 'Open your account and saved orders')
