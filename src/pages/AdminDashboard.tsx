@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   BarChart3,
@@ -14,15 +14,17 @@ import {
   Image as ImageIcon,
   Lock,
   Package,
+  Printer,
   RefreshCw,
   Save,
   Search,
   ShieldCheck,
   ShoppingBag,
   Wallet,
+  Users,
   X,
 } from 'lucide-react';
-import AdminSalesMap from '../components/admin/AdminSalesMap';
+import AdminLedger from '../components/admin/AdminLedger';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
 import {
   loadAdminSalesDashboard,
@@ -33,14 +35,16 @@ import {
 } from '../services/adminDashboard';
 import { PRODUCT_ADMIN_EMAIL } from '../services/productAdmin';
 import { formatSarPrice } from '../lib/utils';
-import { downloadInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+import { downloadInvoice, printInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+
+const AdminSalesMap = lazy(() => import('../components/admin/AdminSalesMap'));
 
 const ARABIC_MONTHS = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
-type AdminView = 'overview' | 'orders' | 'map' | 'products' | 'reports';
+type AdminView = 'overview' | 'orders' | 'map' | 'products' | 'reports' | 'customers' | 'collections' | 'invoices';
 
 const ADMIN_VIEWS: Array<{ id: AdminView; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
@@ -48,6 +52,9 @@ const ADMIN_VIEWS: Array<{ id: AdminView; label: string; icon: typeof LayoutDash
   { id: 'map', label: 'خريطة المبيعات', icon: MapPinned },
   { id: 'products', label: 'المنتجات', icon: Package },
   { id: 'reports', label: 'التقارير', icon: BarChart3 },
+  { id: 'customers', label: 'العملاء', icon: Users },
+  { id: 'collections', label: 'التحصيل', icon: Wallet },
+  { id: 'invoices', label: 'الفواتير', icon: FileText },
 ];
 
 type PeriodSummary = {
@@ -298,7 +305,7 @@ export default function AdminDashboard() {
     if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
 
-  const handleInvoiceDownload = async (order: AdminOrder, format: InvoiceDownloadFormat) => {
+  const handleInvoiceDownload = async (order: AdminOrder, format: InvoiceDownloadFormat | 'print') => {
     const key = `${order.id}:${format}`;
     setDownloadingInvoice(key);
     setError('');
@@ -325,7 +332,8 @@ export default function AdminDashboard() {
         discount: order.discount,
         total: order.finalTotal,
       };
-      await downloadInvoice(invoiceData, format);
+      if (format === 'print') await printInvoice(invoiceData);
+      else await downloadInvoice(invoiceData, format);
     } catch (nextError) {
       console.error('Unable to generate the admin invoice.', nextError);
       setError('تعذر تجهيز فاتورة الطلب. حاول مرة أخرى.');
@@ -470,15 +478,16 @@ export default function AdminDashboard() {
         <section className="mt-3 flex flex-col gap-3 rounded-[1.1rem] border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#153b66] shadow-sm"><ShieldCheck className="h-5 w-5" /></span>
-            <div><h2 className="text-sm font-black text-[#153b66]">سجل المبيعات للعرض فقط</h2><p className="mt-1 text-xs leading-5 text-slate-600">لا توجد هنا أي أدوات تعديل أو حذف. السجل يحافظ على الطلبات كما تم تسجيلها.</p></div>
+            <div><h2 className="text-sm font-black text-[#153b66]">بيانات الطلبات محفوظة</h2><p className="mt-1 text-xs leading-5 text-slate-600">حالة الدفع قابلة للتحديث مع الاحتفاظ بسجل التغييرات، وتنعكس الحالة المحفوظة في الفاتورة.</p></div>
           </div>
-          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-black text-emerald-700"><Lock className="h-3.5 w-3.5" /> قراءة فقط</span>
+          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-black text-emerald-700"><Lock className="h-3.5 w-3.5" /> سجل محفوظ</span>
         </section>
 
         <p className="sr-only" role="status" aria-live="polite">{isBusy ? 'جاري تحميل بيانات المبيعات.' : 'اكتمل تحميل بيانات المبيعات.'}</p>
+        {message && <section role="status" aria-live="polite" className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{message}</section>}
         {error && <section role="alert" aria-live="assertive" className="mt-4 rounded-[1.4rem] border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</section>}
 
-        {(activeView === 'overview' || activeView === 'reports' || activeView === 'orders' || activeView === 'products') && <section className="mt-6 rounded-[1.6rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.3)] sm:p-5">
+        {activeView !== 'map' && <section className="mt-6 rounded-[1.6rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.3)] sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#153b66]/10 text-[#153b66]"><Filter className="h-5 w-5" /></span><div><h2 className="font-black text-slate-900">تصفية الفترة</h2><p className="text-xs text-slate-500">كل الأرقام والجداول التالية تتبع الاختيار.</p></div></div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -509,7 +518,7 @@ export default function AdminDashboard() {
         {activeView === 'map' && (
           <section className="mt-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.3rem] border border-sky-200 bg-sky-50 px-4 py-3"><div><b className="text-sm text-[#153b66]">نطاق الخريطة الحالي</b><p className="mt-1 text-xs text-slate-600">{selectedYear === 'all' ? 'كل السنوات' : selectedYear} · {selectedMonth === 'all' ? 'كل الشهور' : ARABIC_MONTHS[Number(selectedMonth) - 1]}</p></div><button type="button" onClick={() => { setSelectedYear('all'); setSelectedMonth('all'); }} className="rounded-full bg-white px-4 py-2 text-xs font-black text-[#153b66] shadow-sm">عرض كل الوقت</button></div>
-            <AdminSalesMap orders={periodOrders} />
+            <Suspense fallback={<div role="status" className="flex min-h-72 items-center justify-center text-sm font-bold text-slate-600">جاري تحميل خريطة المبيعات…</div>}><AdminSalesMap orders={periodOrders} /></Suspense>
           </section>
         )}
 
@@ -549,6 +558,8 @@ export default function AdminDashboard() {
             </nav>
           )}
         </section>}
+
+        {(activeView === 'customers' || activeView === 'collections' || activeView === 'invoices') && <AdminLedger key={activeView} view={activeView} orders={periodOrders} busy={isBusy} downloading={Boolean(downloadingInvoice)} onInvoice={(order, format) => void handleInvoiceDownload(order, format)} onDetails={(order, trigger) => openOrderDrawer(order.id, trigger)} />}
 
         {activeView === 'reports' && <section className="mt-6 grid gap-6 xl:grid-cols-2">
           <SummaryTable title="ملخص سنوي" description="الأداء السنوي حسب الفترة المختارة." rows={yearlySummary} />
@@ -592,8 +603,12 @@ export default function AdminDashboard() {
             <div className="flex items-start justify-between gap-4"><div><span className="text-xs font-black text-sky-700">تفاصيل الطلب</span><h2 id="order-drawer-title" className="mt-1 text-2xl font-black text-[#153b66]">#{formatShortOrderReference(selectedOrder.paymentReference || selectedOrder.id)}</h2></div><button ref={drawerCloseRef} type="button" aria-label="إغلاق تفاصيل الطلب" onClick={closeOrderDrawer} className="rounded-full bg-slate-100 p-2 text-slate-600"><X className="h-5 w-5" /></button></div>
             <div className="mt-6 grid grid-cols-2 gap-3">{[['العميل', selectedOrder.customerName], ['الجوال', selectedOrder.customerPhone], ['الإجمالي', formatSarPrice(selectedOrder.finalTotal, true)], ['الكمية', String(selectedOrder.totalItems)], ['طريقة الدفع', paymentMethodLabel(selectedOrder.paymentMethod)], ['المصدر', sourceLabel(selectedOrder.channel || selectedOrder.source)]].map(([label, value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><div className="text-xs font-bold text-slate-400">{label}</div><div className="mt-1 break-words text-sm font-black text-slate-800">{value || 'غير مسجل'}</div></div>)}</div>
             <div className="mt-4 rounded-xl border border-sky-100 bg-sky-50 p-4"><div className="text-xs font-bold text-slate-500">عنوان التوصيل</div><div className="mt-2 text-sm font-black leading-7 text-[#153b66]">{selectedOrder.customerAddress || 'غير مسجل'}</div></div>
-            <h3 className="mt-6 font-black text-slate-900">المنتجات</h3><div className="mt-3 space-y-2">{items.filter((item) => item.orderId === selectedOrder.id).map((item) => <div key={`${item.orderId}-${item.productId}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div><div className="text-sm font-black text-slate-800">{item.name}</div><div className="mt-1 text-xs text-slate-500">الكمية: {item.quantity}</div></div><strong className="text-sm text-[#153b66]">{formatSarPrice(item.lineTotal, true)}</strong></div>)}</div>
-            <div className="mt-6 grid grid-cols-2 gap-2"><button type="button" onClick={() => void handleInvoiceDownload(selectedOrder, 'pdf')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#153b66] px-4 py-3 text-sm font-black text-white"><FileText className="h-4 w-4" /> PDF</button><button type="button" onClick={() => void handleInvoiceDownload(selectedOrder, 'png')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-50 px-4 py-3 text-sm font-black text-sky-800"><ImageIcon className="h-4 w-4" /> صورة</button></div>
+            <div className="mt-4 rounded-xl border border-slate-200 p-4"><p className="text-xs font-bold text-slate-600">البريد الإلكتروني</p><p className="mt-1 break-all text-sm font-bold"><bdi>{selectedOrder.customerEmail || 'غير مسجل'}</bdi></p><label htmlFor="drawer-payment-status" className="mt-4 block text-xs font-bold text-slate-600">حالة الدفع الحالية</label><div className="mt-2 flex flex-wrap gap-2"><select id="drawer-payment-status" value={paymentStatusDrafts[selectedOrder.id] ?? selectedOrder.paymentStatus} onChange={(event) => setPaymentStatusDrafts((current) => ({ ...current, [selectedOrder.id]: event.target.value as AdminPaymentStatus }))} className="min-h-11 flex-1 rounded-lg border border-slate-200 px-3 text-sm"><option value="unpaid">غير مدفوع</option><option value="pending_verification">قيد مراجعة التحويل</option><option value="paid">مدفوع</option></select><button type="button" disabled={updatingPaymentOrderId === selectedOrder.id || (paymentStatusDrafts[selectedOrder.id] ?? selectedOrder.paymentStatus) === selectedOrder.paymentStatus} onClick={() => void handlePaymentStatusUpdate(selectedOrder)} className="min-h-11 rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white disabled:opacity-40">{updatingPaymentOrderId === selectedOrder.id ? 'جاري الحفظ…' : 'حفظ الحالة'}</button></div><p className="mt-2 text-xs leading-6 text-slate-600">بعد الحفظ، تعكس الفاتورة حالة الدفع المحدثة.</p></div>
+            <h3 className="mt-6 font-black text-slate-900">المنتجات</h3><div className="mt-3 space-y-2">{items.filter((item) => item.orderId === selectedOrder.id).map((item, index) => <div key={`${item.orderId}-${item.productId}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div><div className="text-sm font-black text-slate-800">{item.name}</div><div className="mt-1 text-xs text-slate-500">الكمية: {item.quantity}</div></div><strong className="text-sm text-[#153b66]">{formatSarPrice(item.lineTotal, true)}</strong></div>)}</div>
+            <dl className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm">{[['المجموع الفرعي', selectedOrder.subtotal], ['التوصيل', selectedOrder.deliveryFee], ['الخصم', selectedOrder.discount], ['الإجمالي', selectedOrder.finalTotal]].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-slate-600">{label}</dt><dd className="font-bold text-[#153b66]">{formatSarPrice(Number(value), true)}</dd></div>)}</dl>
+            {message && <p role="status" aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">{message}</p>}
+            {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p>}
+            <div className="mt-6 grid grid-cols-3 gap-2">{(['pdf', 'png', 'print'] as const).map((format) => { const Icon = format === 'pdf' ? FileText : format === 'png' ? ImageIcon : Printer; return <button key={format} type="button" disabled={Boolean(downloadingInvoice) || Boolean(updatingPaymentOrderId)} onClick={() => void handleInvoiceDownload(selectedOrder, format)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-100 bg-sky-50 px-3 py-3 text-sm font-black text-[#153b66] disabled:cursor-wait disabled:opacity-40"><Icon className="h-4 w-4" />{format === 'pdf' ? 'PDF' : format === 'png' ? 'صورة' : 'طباعة'}</button>; })}</div>
           </aside>
         </div>
       )}

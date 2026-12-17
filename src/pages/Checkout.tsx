@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { 
-  ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation, ShieldCheck
+  ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation, ShieldCheck, Printer
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
@@ -39,7 +39,8 @@ import {
 } from '../lib/deliveryRules';
 import ProductImage from '../components/ProductImage';
 import { isOfferProduct } from '../data/products';
-import { downloadInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+import { downloadInvoice, printInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+import OrderReceiptSummary from '../components/OrderReceiptSummary';
 import { getProductCityDeliveryRule, isProductAvailableInCity } from '../lib/cityDelivery';
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
 
@@ -123,6 +124,8 @@ export default function Checkout() {
     items.map((item) => [item.product.id, item.quantity, item.selectedSize ?? null, item.product.price]),
   )));
   const [confirmedOrderChannel, setConfirmedOrderChannel] = useState<'whatsapp' | 'email' | null>(checkoutAttempt.confirmedChannel ?? null);
+  const [confirmedInvoice, setConfirmedInvoice] = useState<InvoiceData | null>(checkoutAttempt.invoiceSnapshot ?? null);
+  const [isPrintingInvoice, setIsPrintingInvoice] = useState(false);
   const [isRecordingOrder, setIsRecordingOrder] = useState(false);
   const [invoiceDownloadFormat, setInvoiceDownloadFormat] = useState<InvoiceDownloadFormat | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash_on_delivery');
@@ -135,6 +138,7 @@ export default function Checkout() {
   const submittedOrderRef = useRef(Boolean(checkoutAttempt.confirmedChannel));
   const recordedOrderRef = useRef(false);
   const orderEmailSentRef = useRef(false);
+  const customerEmailSentRef = useRef<boolean | null>(null);
 
   const finishConfirmedOrder = () => {
     clearCheckoutAttempt();
@@ -144,7 +148,9 @@ export default function Checkout() {
 
   const confirmSubmittedOrder = (channel: 'email' | 'whatsapp') => {
     submittedOrderRef.current = true;
-    saveCheckoutAttempt({ ...checkoutAttempt, confirmedChannel: channel });
+    const invoiceSnapshot = buildCurrentInvoiceData();
+    saveCheckoutAttempt({ ...checkoutAttempt, confirmedChannel: channel, invoiceSnapshot });
+    setConfirmedInvoice(invoiceSnapshot);
     setConfirmedOrderChannel(channel);
   };
 
@@ -401,6 +407,7 @@ export default function Checkout() {
   });
 
   const buildCurrentOrderPayload = (): OrderEmailPayload => ({
+      orderReference,
       customerName: formData.name.trim(),
       phone: formData.phone.trim(),
       address: deliveryAddress,
@@ -422,8 +429,6 @@ export default function Checkout() {
       paymentStatus: paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid',
       isRTL,
     });
-
-  const buildCurrentOrderWhatsAppLink = () => buildOrderWhatsAppLink(buildCurrentOrderPayload());
 
   const buildCurrentInvoiceData = (): InvoiceData => ({
     invoiceNumber: `INV-${orderReference}`,
@@ -448,11 +453,11 @@ export default function Checkout() {
   });
 
   const handleInvoiceDownload = async (format: InvoiceDownloadFormat) => {
-    if (!canSubmitCustomerDetails) return;
+    if (!confirmedInvoice && !canSubmitCustomerDetails) return;
     setInvoiceDownloadFormat(format);
     setOrderRecordNotice('');
     try {
-      await downloadInvoice(buildCurrentInvoiceData(), format);
+      await downloadInvoice(confirmedInvoice ?? buildCurrentInvoiceData(), format);
       setOrderRecordNotice(
         isRTL
           ? `تم تنزيل الفاتورة ${format === 'pdf' ? 'PDF' : 'كصورة'} بنجاح.`
@@ -463,6 +468,17 @@ export default function Checkout() {
       setOrderRecordNotice(isRTL ? 'تعذر تجهيز الفاتورة الآن. حاول مرة أخرى.' : 'The invoice could not be generated. Please try again.');
     } finally {
       setInvoiceDownloadFormat(null);
+    }
+  };
+
+  const handleInvoicePrint = async () => {
+    setIsPrintingInvoice(true);
+    try {
+      await printInvoice(confirmedInvoice ?? buildCurrentInvoiceData());
+    } catch {
+      setOrderRecordNotice(isRTL ? 'تعذر فتح الطباعة. يمكنك تنزيل نسخة PDF بدلًا منها.' : 'Printing could not open. Please download the PDF instead.');
+    } finally {
+      setIsPrintingInvoice(false);
     }
   };
 
@@ -548,7 +564,8 @@ export default function Checkout() {
       return;
     }
 
-    const whatsappLink = buildCurrentOrderWhatsAppLink();
+    const submittedPayload = buildCurrentOrderPayload();
+    const whatsappLink = buildOrderWhatsAppLink(submittedPayload);
     saveCurrentOrderDraft();
 
     submissionInFlightRef.current = true;
@@ -557,15 +574,27 @@ export default function Checkout() {
     if (isConfigured) {
       void recordSubmittedOrder('whatsapp')
         .then(() => {
-          setOrderRecordNotice(isRTL ? 'تم تسجيل الطلب في لوحة المبيعات.' : 'The order was saved to the sales dashboard.');
+          setOrderRecordNotice(isRTL ? 'تم تأكيد طلبك بنجاح.' : 'Your order was confirmed successfully.');
           confirmSubmittedOrder('whatsapp');
+          if (submittedPayload.email?.trim()) {
+            void sendOrderConfirmationEmail(submittedPayload)
+              .then(() => {
+                customerEmailSentRef.current = true;
+                setOrderRecordNotice(isRTL ? 'تم تأكيد طلبك وإرسال نسخة الفاتورة إلى بريدك الإلكتروني.' : 'Your order is confirmed and an invoice copy was sent to your email.');
+              })
+              .catch((error) => {
+                customerEmailSentRef.current = false;
+                console.error('Unable to send the optional WhatsApp order email confirmation.', error);
+                setOrderRecordNotice(isRTL ? 'تم تأكيد طلبك بنجاح. تعذر إرسال نسخة البريد؛ يمكنك تنزيل الفاتورة من هنا.' : 'Your order is confirmed. Email delivery failed; download your invoice here.');
+              });
+          }
         })
         .catch((error) => {
           console.error('Unable to record the submitted website order.', error);
           setOrderRecordNotice(
             isRTL
-              ? 'تم فتح واتساب، لكن تعذر تسجيل الطلب في لوحة المبيعات. يمكنك المحاولة مرة أخرى دون تكرار الطلب.'
-              : 'WhatsApp opened, but the order could not be saved. You can retry without duplicating it.',
+              ? 'تم فتح واتساب، لكن تعذر تأكيد الطلب على الموقع. راجع خدمة العملاء قبل المحاولة مجددًا.'
+              : 'WhatsApp opened, but your order could not be confirmed on the website. Please contact customer service before trying again.',
           );
         })
         .finally(() => {
@@ -577,15 +606,9 @@ export default function Checkout() {
       submissionInFlightRef.current = false;
       setOrderRecordNotice(
         isRTL
-          ? 'تم فتح واتساب، لكن تسجيل المبيعات يحتاج تفعيل اتصال Supabase.'
-          : 'WhatsApp opened, but sales recording requires the Supabase connection.',
+          ? 'تم فتح واتساب، لكن تعذر تأكيد الطلب على الموقع. راجع خدمة العملاء قبل المحاولة مجددًا.'
+          : 'WhatsApp opened, but your order could not be confirmed on the website. Please contact customer service before trying again.',
       );
-    }
-
-    if (normalizedCustomerEmail) {
-      void sendOrderConfirmationEmail(buildCurrentOrderPayload()).catch((error) => {
-        console.error('Unable to send the optional WhatsApp order email confirmation.', error);
-      });
     }
 
     openWhatsAppLink(whatsappLink);
@@ -609,16 +632,21 @@ export default function Checkout() {
 
     try {
       if (!orderEmailSentRef.current) {
-        await sendOrderEmail(buildCurrentOrderPayload());
+        const emailResult = await sendOrderEmail(buildCurrentOrderPayload());
+        customerEmailSentRef.current = emailResult.customerConfirmationSent;
         orderEmailSentRef.current = true;
       }
 
       setOrderRecordNotice(
         isRTL
-          ? normalizedCustomerEmail
+          ? customerEmailSentRef.current === false
+            ? 'تم تأكيد طلبك بنجاح. تعذر إرسال نسخة البريد؛ يمكنك تنزيل الفاتورة من هنا.'
+            : customerEmailSentRef.current
             ? 'تم تأكيد طلبك وإرساله بنجاح، وبعتنالك رسالة تأكيد على بريدك الإلكتروني.'
             : 'تم تأكيد طلبك وإرساله بنجاح.'
-          : normalizedCustomerEmail
+          : customerEmailSentRef.current === false
+            ? 'Your order is confirmed. Email delivery failed; download your invoice here.'
+            : customerEmailSentRef.current
             ? 'Your order was confirmed successfully. We also sent a confirmation to your email.'
             : 'Your order was confirmed and sent successfully.',
       );
@@ -638,7 +666,7 @@ export default function Checkout() {
     }
   };
 
-  if (items.length === 0 || !deliveryRule.canDeliver || hasUnavailableCityItems) {
+  if (!confirmedOrderChannel && (items.length === 0 || !deliveryRule.canDeliver || hasUnavailableCityItems)) {
     return (
       <main className="relative z-10 flex min-h-screen items-center justify-center bg-gray-50/50 px-4 py-20">
         <div className="w-full max-w-lg rounded-[2.5rem] border border-amber-100 bg-white p-8 text-center shadow-xl shadow-gray-200/40">
@@ -1286,6 +1314,11 @@ export default function Checkout() {
             transition={{ duration: reduceConfirmationMotion ? 0 : 0.2 }}
             role="dialog" aria-modal="true" aria-labelledby="order-confirmed-title" aria-describedby="order-confirmed-description"
             onKeyDown={(event) => {
+              if (event.key === 'Escape' && invoiceDownloadFormat === null && !isPrintingInvoice) {
+                event.preventDefault();
+                finishConfirmedOrder();
+                return;
+              }
               if (event.key !== 'Tab') return;
               const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
               const first = buttons[0];
@@ -1302,7 +1335,7 @@ export default function Checkout() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: reduceConfirmationMotion ? 1 : 0.98 }}
               transition={{ duration: reduceConfirmationMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-[1.75rem] border border-white/60 bg-white text-center shadow-[0_28px_100px_-20px_rgba(0,0,0,0.5)]"
+              className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-[1.75rem] border border-white/60 bg-white text-center shadow-[0_28px_100px_-20px_rgba(0,0,0,0.5)]"
               dir={isRTL ? 'rtl' : 'ltr'}
             >
               <div className="border-b border-sky-100 bg-[#f0f9fc] px-5 pb-6 pt-7 sm:px-7">
@@ -1330,11 +1363,16 @@ export default function Checkout() {
                     ? (isRTL ? 'تم فتح واتساب لإرسال تفاصيل الطلب ومتابعته مع خدمة العملاء.' : 'WhatsApp has been opened to send and follow up on your order.')
                     : (isRTL ? 'تم إرسال الطلب، وسنراجع التفاصيل ونتواصل معك عند الحاجة.' : 'Your order was sent. We will review the details and contact you if needed.')}
                 </p>
-                <div className="mt-4 flex items-center justify-center gap-4 border-t border-slate-100 pt-4">
-                  <button type="button" disabled={invoiceDownloadFormat !== null} onClick={() => void handleInvoiceDownload('pdf')} className="inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#153b66] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><FileText className="h-4 w-4" />{isRTL ? 'تنزيل الفاتورة PDF' : 'Download PDF invoice'}</button>
-                  <button type="button" disabled={invoiceDownloadFormat !== null} onClick={() => void handleInvoiceDownload('png')} className="inline-flex min-h-11 items-center gap-2 text-xs font-bold text-[#153b66] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><ImageIcon className="h-4 w-4" />{isRTL ? 'حفظ صورة' : 'Save image'}</button>
+                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3">
+                  <button type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={() => void handleInvoiceDownload('pdf')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#153b66] px-3 text-sm font-bold text-white transition hover:bg-[#0f2f53] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><FileText className="h-4 w-4 shrink-0" />{invoiceDownloadFormat === 'pdf' ? (isRTL ? 'جارٍ التجهيز…' : 'Preparing…') : (isRTL ? 'تنزيل PDF' : 'Download PDF')}</button>
+                  <button type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={() => void handleInvoiceDownload('png')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 text-sm font-bold text-[#153b66] transition hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><ImageIcon className="h-4 w-4 shrink-0" />{invoiceDownloadFormat === 'png' ? (isRTL ? 'جارٍ التجهيز…' : 'Preparing…') : (isRTL ? 'حفظ صورة' : 'Save image')}</button>
+                  <button type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={() => void handleInvoicePrint()} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-[#153b66] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50 sm:col-span-1"><Printer className="h-4 w-4 shrink-0" />{isPrintingInvoice ? (isRTL ? 'جارٍ فتح الطباعة…' : 'Opening…') : (isRTL ? 'طباعة الفاتورة' : 'Print invoice')}</button>
                 </div>
-                <button autoFocus type="button" onClick={finishConfirmedOrder} className="mt-3 min-h-12 w-full rounded-xl bg-[#153b66] px-5 py-3 text-base font-black text-white transition hover:bg-[#0f2f53] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 active:scale-[0.99] motion-reduce:transform-none">{isRTL ? 'حسنًا' : 'OK'}</button>
+                <p aria-live="polite" className="mt-3 break-words text-xs leading-6 text-slate-600">{orderRecordNotice}</p>
+                {confirmedInvoice && <OrderReceiptSummary invoice={confirmedInvoice} isRTL={isRTL} />}
+                <div className="sticky -bottom-6 mt-4 border-t border-slate-100 bg-white pb-1 pt-3">
+                  <button autoFocus type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={finishConfirmedOrder} className="min-h-12 w-full rounded-xl bg-[#153b66] px-5 py-3 text-base font-black text-white transition hover:bg-[#0f2f53] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 active:scale-[0.99] disabled:opacity-50 motion-reduce:transform-none">{isRTL ? 'حسنًا، العودة للمتجر' : 'OK, back to store'}</button>
+                </div>
               </motion.div>
             </motion.section>
           </motion.div>

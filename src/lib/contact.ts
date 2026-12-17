@@ -127,6 +127,7 @@ type OrderEmailItem = {
 };
 
 export type OrderEmailPayload = {
+  orderReference?: string;
   customerName: string;
   phone: string;
   email?: string;
@@ -264,19 +265,27 @@ function buildTemplateLocaleParams(isRTL: boolean) {
   };
 }
 
+// All templates share EmailJS's one-request-per-second API limit.
+let emailQueue: Promise<void> = Promise.resolve();
+let lastEmailStartedAt = 0;
+
 function sendEmail(templateParams: Record<string, string>, templateId = EMAILJS_TEMPLATE_ID) {
-  return fetch(EMAILJS_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      service_id: EMAILJS_SERVICE_ID,
-      template_id: templateId,
-      user_id: EMAILJS_PUBLIC_KEY,
-      template_params: templateParams,
-    }),
-  }).then(async (response) => {
+  const request = emailQueue.then(async () => {
+    const wait = Math.max(0, 1100 - (Date.now() - lastEmailStartedAt));
+    if (wait) await new Promise<void>((resolve) => setTimeout(resolve, wait));
+    lastEmailStartedAt = Date.now();
+    const response = await fetch(EMAILJS_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        service_id: EMAILJS_SERVICE_ID,
+        template_id: templateId,
+        user_id: EMAILJS_PUBLIC_KEY,
+        template_params: templateParams,
+      }),
+    });
     if (response.ok) {
       return;
     }
@@ -284,6 +293,8 @@ function sendEmail(templateParams: Record<string, string>, templateId = EMAILJS_
     const errorText = (await response.text()).trim();
     throw new Error(errorText || 'EmailJS request failed');
   });
+  emailQueue = request.catch(() => undefined);
+  return request;
 }
 
 export function buildContactWhatsAppLink(
@@ -492,7 +503,7 @@ export function sendContactEmail(payload: ContactEmailPayload) {
   });
 }
 
-export function sendOrderEmail(payload: OrderEmailPayload) {
+export async function sendOrderEmail(payload: OrderEmailPayload) {
   const fallback = payload.isRTL ? 'غير متوفر' : 'Not provided';
   const locationUrl = buildGoogleMapsLink(payload.lat, payload.lng);
   const orderItems = payload.items
@@ -506,6 +517,7 @@ export function sendOrderEmail(payload: OrderEmailPayload) {
     .join('\n');
 
   const composedMessage = [
+    `${payload.isRTL ? 'رقم الطلب' : 'Order number'}: ${shortEmailOrderReference(payload.orderReference)}`,
     `${payload.isRTL ? 'الاسم' : 'Name'}: ${payload.customerName}`,
     `${payload.isRTL ? 'الهاتف' : 'Phone'}: ${payload.phone}`,
     `${payload.isRTL ? 'البريد الإلكتروني' : 'Email'}: ${withFallback(
@@ -517,6 +529,8 @@ export function sendOrderEmail(payload: OrderEmailPayload) {
       fallback
     )}`,
     `${payload.isRTL ? 'لينك الموقع' : 'Location link'}: ${locationUrl || fallback}`,
+    `${payload.isRTL ? 'طريقة الدفع' : 'Payment method'}: ${getManualPaymentMethodLabel(payload.paymentMethod, payload.isRTL)}`,
+    `${payload.isRTL ? 'حالة الدفع' : 'Payment status'}: ${getPaymentStatusLabel(payload)}`,
     `${payload.isRTL ? 'الملاحظات' : 'Notes'}: ${withFallback(
       payload.notes,
       fallback
@@ -572,14 +586,47 @@ export function sendOrderEmail(payload: OrderEmailPayload) {
     ...localeParams,
   };
 
-  const adminEmail = sendEmail(adminTemplateParams);
+  await sendEmail(adminTemplateParams);
   if (!payload.email?.trim()) {
-    return adminEmail;
+    return { customerConfirmationSent: null };
   }
+  try {
+    await sendOrderConfirmationEmail(payload);
+    return { customerConfirmationSent: true };
+  } catch {
+    // The order has already reached the admin. A failed optional receipt must
+    // not invite the customer to submit the same purchase again.
+    return { customerConfirmationSent: false };
+  }
+}
 
-  const customerConfirmation = sendOrderConfirmationEmail(payload);
+function shortEmailOrderReference(value?: string) {
+  return value?.replace(/^(inv|web|order)[-_:]*/i, '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase() || '—';
+}
 
-  return Promise.all([adminEmail, customerConfirmation]).then(() => undefined);
+export function buildOrderInvoiceSummary(payload: OrderEmailPayload) {
+  const ar = payload.isRTL;
+  const amount = (value: number) => formatSarPrice(value, ar);
+  return [
+    ar ? 'فاتورة طلب — متجر ريق' : 'Order invoice — Riq Store',
+    `${ar ? 'رقم الطلب' : 'Order number'}: #${shortEmailOrderReference(payload.orderReference)}`,
+    `${ar ? 'العميل' : 'Customer'}: ${payload.customerName}`,
+    `${ar ? 'الجوال' : 'Phone'}: ${payload.phone}`,
+    `${ar ? 'عنوان التوصيل' : 'Delivery address'}: ${payload.address || '—'}`,
+    `${ar ? 'طريقة الدفع' : 'Payment method'}: ${getManualPaymentMethodLabel(payload.paymentMethod, ar)}`,
+    `${ar ? 'حالة الدفع' : 'Payment status'}: ${getPaymentStatusLabel(payload)}`,
+    '',
+    ...payload.items.map((item, index) => `${index + 1}. ${item.name}\n${ar ? 'الكمية' : 'Quantity'}: ${item.quantity} × ${amount(item.unitPrice)} = ${amount(item.lineTotal)}`),
+    '',
+    `${ar ? 'المجموع الفرعي' : 'Subtotal'}: ${amount(payload.subtotal)}`,
+    `${ar ? 'رسوم التوصيل' : 'Delivery fee'}: ${amount(payload.deliveryFee)}`,
+    `${ar ? 'الخصم' : 'Discount'}: ${amount(payload.discount)}`,
+    `${ar ? 'الإجمالي' : 'Total'}: ${amount(payload.finalTotal)}`,
+    '',
+    ar ? 'حالة الدفع أعلاه وقت تأكيد الطلب. يُرجى التواصل معنا لأي تحديث لاحق.' : 'Payment status is shown at confirmation time. Contact us for subsequent updates.',
+    BUSINESS_LEGAL_NAME_AR,
+    `${ar ? 'الرقم الضريبي' : 'Tax number'}: ${BUSINESS_TAX_NUMBER}`,
+  ].join('\n');
 }
 
 export function sendOrderConfirmationEmail(payload: OrderEmailPayload) {
@@ -604,15 +651,21 @@ export function sendOrderConfirmationEmail(payload: OrderEmailPayload) {
     reply_to: CONTACT_EMAIL,
     phone: payload.phone,
     subject: payload.isRTL ? 'تم استلام طلبك بنجاح' : 'Your order has been received',
-    message: payload.isRTL
-      ? `استلمنا طلبك بقيمة ${formatSarPrice(payload.finalTotal, true)} وسنتواصل معك لتأكيد التفاصيل.`
-      : `We received your order for ${formatSarPrice(payload.finalTotal, false)} and will contact you to confirm the details.`,
+    message: buildOrderInvoiceSummary(payload),
+    order_reference: shortEmailOrderReference(payload.orderReference),
+    payment_method: getManualPaymentMethodLabel(payload.paymentMethod, payload.isRTL),
+    payment_status: getPaymentStatusLabel(payload),
+    subtotal: formatSarPrice(payload.subtotal, payload.isRTL),
+    delivery_fee: formatSarPrice(payload.deliveryFee, payload.isRTL),
+    discount: formatSarPrice(payload.discount, payload.isRTL),
+    address: payload.address || '—',
     order_items: orderItems,
     order_total: formatSarPrice(payload.finalTotal, payload.isRTL),
     to_email: customerEmail,
     whatsapp_number: WHATSAPP_PHONE_DISPLAY,
     ...localeParams,
-    auto_reply_subject: payload.isRTL ? 'تم استلام طلبك بنجاح' : 'Your order has been received',
+    auto_reply_subject: payload.isRTL ? `فاتورة طلبك #${shortEmailOrderReference(payload.orderReference)}` : `Your invoice #${shortEmailOrderReference(payload.orderReference)}`,
+    auto_reply_message_label: payload.isRTL ? 'فاتورة الطلب وتفاصيل الدفع' : 'Order invoice and payment details',
     auto_reply_heading: payload.isRTL ? 'طلبك وصلنا بنجاح' : 'We received your order',
     auto_reply_greeting: payload.isRTL
       ? `مرحبًا ${payload.customerName}،`

@@ -83,6 +83,7 @@ function buildInvoiceElement(data: InvoiceData) {
     : '<tr><td colspan="4">لا توجد تفاصيل منتجات محفوظة لهذا الطلب.</td></tr>';
 
   const root = document.createElement('div');
+  root.className = 'riq-invoice-document';
   root.setAttribute('dir', 'rtl');
   root.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;min-height:1123px;background:#f5f9fc;color:#153b66;font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;z-index:-1;';
   root.innerHTML = `
@@ -140,10 +141,46 @@ function buildInvoiceElement(data: InvoiceData) {
       </main>
     </div>
     <style>
-      td{padding:14px 15px;border-bottom:1px solid #e6eef3;font-size:12px;color:#334e68;vertical-align:top;text-align:right;direction:rtl}tbody tr:last-child td{border-bottom:0}td:nth-child(2){text-align:center}.sum{display:flex;flex-direction:row;justify-content:space-between;gap:14px;padding:7px 0;color:#607286;font-size:12px;text-align:right;direction:rtl}.sum strong{color:#153b66;direction:rtl;unicode-bidi:plaintext}
+      .riq-invoice-document td{padding:14px 15px;border-bottom:1px solid #e6eef3;font-size:12px;color:#334e68;vertical-align:top;text-align:right;direction:rtl}.riq-invoice-document tbody tr:last-child td{border-bottom:0}.riq-invoice-document td:nth-child(2){text-align:center}.riq-invoice-document .sum{display:flex;flex-direction:row;justify-content:space-between;gap:14px;padding:7px 0;color:#607286;font-size:12px;text-align:right;direction:rtl}.riq-invoice-document .sum strong{color:#153b66;direction:rtl;unicode-bidi:plaintext}
     </style>`;
   document.body.appendChild(root);
   return root;
+}
+
+/** Native print uses the same receipt, without downloading canvas/PDF libraries. */
+export async function printInvoice(data: InvoiceData) {
+  const root = buildInvoiceElement(data);
+  const frame = document.createElement('iframe');
+  frame.title = 'طباعة فاتورة الطلب';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;height:1123px;border:0;';
+  document.body.appendChild(frame);
+  try {
+    const target = frame.contentDocument;
+    const printWindow = frame.contentWindow;
+    if (!target || !printWindow) throw new Error('Printing is unavailable in this browser.');
+    target.open();
+    target.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>INV-${escapeHtml(formatShortOrderReference(data.orderNumber))}</title><base href="${escapeHtml(document.baseURI)}"><style>@page{size:A4;margin:8mm}*{box-sizing:border-box}body{margin:0;background:white;font-family:Tahoma,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.riq-invoice-document{width:100%;direction:rtl;text-align:right;color:#153b66}.riq-invoice-document>div{min-height:0!important}.riq-invoice-document header{break-inside:avoid}.riq-invoice-document tr,.riq-invoice-document section,.riq-invoice-document footer{break-inside:avoid}.riq-invoice-document thead{display:table-header-group}</style></head><body><div class="riq-invoice-document">${root.innerHTML}</div></body></html>`);
+    target.close();
+    await Promise.all(Array.from(target.images).map((img) => img.complete ? Promise.resolve() : new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 8000);
+      const finish = () => { clearTimeout(timer); resolve(); };
+      img.addEventListener('load', finish, { once: true });
+      img.addEventListener('error', finish, { once: true });
+    })));
+    await target.fonts?.ready;
+    const cleanup = () => frame.remove();
+    printWindow.addEventListener('afterprint', cleanup, { once: true });
+    // Safari may return before its print sheet closes and omit afterprint.
+    setTimeout(cleanup, 300_000);
+    printWindow.focus();
+    printWindow.print();
+  } catch (error) {
+    frame.remove();
+    throw error;
+  } finally {
+    root.remove();
+  }
 }
 
 export async function downloadInvoice(data: InvoiceData, format: InvoiceDownloadFormat) {
