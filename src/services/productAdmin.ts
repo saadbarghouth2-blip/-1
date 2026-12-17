@@ -9,7 +9,8 @@ import {
 import { getSupabaseClient, getSupabaseConfigError, isSupabaseConfigured } from '../lib/supabase';
 import type { CityDeliveryRule } from '../lib/cityDelivery';
 
-export const PRODUCT_ADMIN_EMAIL = 'saadsaad50begiseralex6@gmail.com';
+import { PRODUCT_ADMIN_EMAIL } from '../lib/adminAccess';
+export { PRODUCT_ADMIN_EMAIL } from '../lib/adminAccess';
 export const PRODUCT_IMAGE_BUCKET = 'product-images';
 
 export type ProductRow = {
@@ -410,6 +411,8 @@ export async function isCurrentUserProductAdmin(email: string | null | undefined
   }
 
   const client = getClient();
+  const { data: account, error: accountError } = await client.auth.getUser();
+  if (accountError || !account.user || account.user.is_anonymous || account.user.email?.toLowerCase() !== normalizedEmail) return false;
   const { data, error } = await client
     .from('product_admins')
     .select('email')

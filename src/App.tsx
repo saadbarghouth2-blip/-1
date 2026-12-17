@@ -6,6 +6,7 @@ import './i18n';
 import './App.css';
 
 import Navigation from './components/Navigation';
+import AdminAccessGate from './components/AdminAccessGate';
 import WhatsAppButton from './components/WhatsAppButton';
 import AnimatedBackground from './components/AnimatedBackground';
 import MobileBottomNav from './components/MobileBottomNav';
@@ -204,7 +205,10 @@ function AppContent() {
   const { i18n } = useTranslation();
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { isDialogOpen } = useWebAuth();
+  const { isDialogOpen, clearAdminVerification } = useWebAuth();
+  useEffect(() => {
+    if (location.pathname !== '/admin' && !location.pathname.startsWith('/admin/')) clearAdminVerification();
+  }, [location.pathname, clearAdminVerification]);
   const isRTL = i18n.language === 'ar';
   const isMobileCheckoutBridge = location.pathname === '/checkout/mobile';
   const hasFloatingNavOffset = !isMobileCheckoutBridge && location.pathname !== '/';
@@ -248,8 +252,8 @@ function AppContent() {
                 <Route path="/checkout" element={<PageTransition direction={routeDirection} isRTL={isRTL}><Checkout /></PageTransition>} />
                 <Route path="/checkout/mobile" element={<PageTransition direction={routeDirection} isRTL={isRTL}><MobileCheckoutBridge /></PageTransition>} />
                 <Route path="/app" element={<PageTransition direction={routeDirection} isRTL={isRTL}><AppInstall /></PageTransition>} />
-                <Route path="/admin" element={<PageTransition direction={routeDirection} isRTL={isRTL}><AdminDashboard /></PageTransition>} />
-                <Route path="/admin/products" element={<PageTransition direction={routeDirection} isRTL={isRTL}><AdminProducts /></PageTransition>} />
+                <Route path="/admin" element={<PageTransition direction={routeDirection} isRTL={isRTL}><AdminAccessGate><AdminDashboard /></AdminAccessGate></PageTransition>} />
+                <Route path="/admin/products" element={<PageTransition direction={routeDirection} isRTL={isRTL}><AdminAccessGate><AdminProducts /></AdminAccessGate></PageTransition>} />
                 <Route path="*" element={<PageTransition direction={routeDirection} isRTL={isRTL}><NotFound /></PageTransition>} />
               </Routes>
             </ProductCatalogProvider>

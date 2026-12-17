@@ -27,6 +27,9 @@ type WebAuthContextValue = {
   saveProfile: (input: Omit<SaveProfileInput, 'userId' | 'email'>) => Promise<ProfileRecord>;
   refreshOrders: () => Promise<void>;
   signOut: () => Promise<void>;
+  adminVerifiedUserId: string | null;
+  confirmAdminEmailOtp: (email: string, token: string) => Promise<void>;
+  clearAdminVerification: () => void;
 };
 
 const WebAuthContext = createContext<WebAuthContextValue | undefined>(undefined);
@@ -40,6 +43,8 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<WebAuthSession | null>(null);
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [adminVerifiedUserId, setAdminVerifiedUserId] = useState<string | null>(null);
+  const clearAdminVerification = useCallback(() => setAdminVerifiedUserId(null), []);
   const accountLoadVersion = useRef(0);
 
   const loadAccountData = useCallback(async (activeSession: WebAuthSession | null) => {
@@ -125,6 +130,20 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     orders,
+    adminVerifiedUserId,
+    clearAdminVerification,
+    async confirmAdminEmailOtp(email, token) {
+      setAdminVerifiedUserId(null);
+      const { PRODUCT_ADMIN_EMAIL, isCurrentUserProductAdmin } = await import('../../services/productAdmin');
+      if (email.trim().toLowerCase() !== PRODUCT_ADMIN_EMAIL) throw new Error('هذا البريد غير مصرح له بدخول الإدارة.');
+      const { verifyWebEmailOtp, getCurrentWebSession } = await loadWebAccountService();
+      await verifyWebEmailOtp(email.trim().toLowerCase(), token.trim());
+      const currentSession = await getCurrentWebSession();
+      if (!currentSession?.email || !(await isCurrentUserProductAdmin(currentSession.email))) throw new Error('الحساب لا يملك صلاحية الإدارة.');
+      setSession(currentSession);
+      setAdminVerifiedUserId(currentSession.userId);
+      await loadAccountData(currentSession);
+    },
     openAccountDialog() {
       if (!configured) {
         return;
@@ -171,6 +190,7 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
       setOrders(await listUserOrders(session.userId));
     },
     async signOut() {
+      setAdminVerifiedUserId(null);
       const { signOutWebAccount } = await loadWebAccountService();
       await signOutWebAccount();
       clearWebCheckoutDraft();
@@ -179,7 +199,7 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
       setOrders([]);
       setIsDialogOpen(false);
     },
-  }), [authReady, configured, configError, isDialogOpen, loadAccountData, orders, profile, session]);
+  }), [adminVerifiedUserId, clearAdminVerification, authReady, configured, configError, isDialogOpen, loadAccountData, orders, profile, session]);
 
   return (
     <WebAuthContext.Provider value={value}>
