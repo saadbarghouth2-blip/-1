@@ -66,7 +66,7 @@ export default function Checkout() {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const { items, totalPrice, totalItems, totalCartons, clearCart } = useCart();
-  const { isConfigured, session, profile, openAccountDialog } = useWebAuth();
+  const { isConfigured, session, profile, openAccountDialog, saveProfile } = useWebAuth();
   const { selectedCity } = useProductCatalog();
   const isRTL = i18n.language === 'ar';
   const reduceConfirmationMotion = useReducedMotion();
@@ -485,6 +485,20 @@ export default function Checkout() {
       },
     );
     recordedOrderRef.current = true;
+    if (session?.email) {
+      try {
+        await saveProfile({
+          fullName: formData.name.trim(), phone: formData.phone.trim(),
+          defaultAddress: deliveryAddress,
+          defaultLat: formData.locationConfirmed ? formData.lat : null,
+          defaultLng: formData.locationConfirmed ? formData.lng : null,
+          locale: isRTL ? 'ar' : 'en',
+        });
+      } catch (profileError) {
+        // A saved order remains successful even if optional account details fail.
+        console.error('Unable to save checkout contact details.', profileError);
+      }
+    }
   };
 
   const handleOnlinePayment = async () => {

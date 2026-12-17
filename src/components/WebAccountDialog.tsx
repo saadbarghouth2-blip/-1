@@ -194,11 +194,10 @@ export default function WebAccountDialog() {
         fullName,
         phone,
         defaultAddress: address,
-        defaultLat: profile?.defaultLat ?? 24.7136,
-        defaultLng: profile?.defaultLng ?? 46.6753,
+        defaultLat: address.trim() === (profile?.defaultAddress ?? '').trim() ? (profile?.defaultLat ?? null) : null,
+        defaultLng: address.trim() === (profile?.defaultAddress ?? '').trim() ? (profile?.defaultLng ?? null) : null,
         locale: isRTL ? 'ar' : 'en',
       });
-      await refreshOrders();
       setMessage(
         isRTL
           ? 'تم حفظ بياناتك داخل الحساب.'

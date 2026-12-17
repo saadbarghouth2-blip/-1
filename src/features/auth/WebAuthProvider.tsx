@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -39,8 +40,10 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<WebAuthSession | null>(null);
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const accountLoadVersion = useRef(0);
 
   const loadAccountData = useCallback(async (activeSession: WebAuthSession | null) => {
+    const version = ++accountLoadVersion.current;
     if (!activeSession?.userId) {
       setProfile(null);
       setOrders([]);
@@ -48,13 +51,14 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
     }
 
     const { listUserOrders, loadUserProfile } = await loadWebAccountService();
-    const [profileData, orderData] = await Promise.all([
+    const [profileData, orderData] = await Promise.allSettled([
       loadUserProfile(activeSession.userId),
       listUserOrders(activeSession.userId),
     ]);
 
-    setProfile(profileData);
-    setOrders(orderData);
+    if (version !== accountLoadVersion.current) return;
+    setProfile(profileData.status === 'fulfilled' ? profileData.value : null);
+    setOrders(orderData.status === 'fulfilled' ? orderData.value : []);
   }, []);
 
   useEffect(() => {
@@ -85,7 +89,10 @@ export function WebAuthProvider({ children }: { children: ReactNode }) {
           }
 
           setSession(nextSession);
-          void loadAccountData(nextSession);
+          // Run outside Supabase's auth callback lock before calling getUser.
+          window.setTimeout(() => {
+            if (isActive) void loadAccountData(nextSession);
+          }, 0);
           setAuthReady(true);
         });
       })

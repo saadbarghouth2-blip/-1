@@ -9,7 +9,7 @@ import type {
 import { getSupabaseClient, getSupabaseConfigError, isSupabaseConfigured } from '../lib/supabase';
 
 function toWebAuthSession(session: Session | null): WebAuthSession | null {
-  if (!session?.user) {
+  if (!session?.user || session.user.is_anonymous || !session.user.email) {
     return null;
   }
 
@@ -103,12 +103,13 @@ export async function loadUserProfile(userId: string) {
     .eq('id', userId)
     .maybeSingle();
 
+  if (isMissingProfilesTable(error)) return loadAccountProfile(userId);
   if (error) {
     throw error;
   }
 
   if (!data) {
-    return null;
+    return loadAccountProfile(userId);
   }
 
   return {
@@ -141,6 +142,22 @@ export async function upsertUserProfile(input: SaveProfileInput) {
     .select('id, email, full_name, phone, default_address, default_lat, default_lng, locale, updated_at')
     .single();
 
+  if (isMissingProfilesTable(error)) {
+    const { data: account, error: accountError } = await client.auth.getUser();
+    if (accountError) throw accountError;
+    if (account.user?.id !== input.userId || account.user.is_anonymous) throw new Error('Account session is unavailable.');
+    const { error: saveError } = await client.auth.updateUser({ data: {
+      riq_profile: {
+        full_name: input.fullName.trim(), phone: input.phone.trim(),
+        default_address: input.defaultAddress.trim(), default_lat: input.defaultLat,
+        default_lng: input.defaultLng, locale: input.locale, updated_at: new Date().toISOString(),
+      },
+    } });
+    if (saveError) throw saveError;
+    const saved = await loadAccountProfile(input.userId);
+    if (!saved) throw new Error('Unable to verify the saved profile.');
+    return saved;
+  }
   if (error) {
     throw error;
   }
@@ -156,6 +173,26 @@ export async function upsertUserProfile(input: SaveProfileInput) {
     locale: data.locale,
     updatedAt: data.updated_at,
   } satisfies ProfileRecord;
+}
+
+function isMissingProfilesTable(error: { code?: string } | null) {
+  return error?.code === 'PGRST205' || error?.code === '42P01';
+}
+
+async function loadAccountProfile(userId: string): Promise<ProfileRecord | null> {
+  const { data, error } = await getClient().auth.getUser();
+  if (error) throw error;
+  const user = data.user;
+  if (!user || user.id !== userId || user.is_anonymous || !user.email) return null;
+  const details = user.user_metadata?.riq_profile ?? {};
+  const text = (value: unknown) => typeof value === 'string' ? value : null;
+  const coordinate = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
+  return {
+    userId: user.id, email: user.email, fullName: text(details.full_name),
+    phone: text(details.phone), defaultAddress: text(details.default_address),
+    defaultLat: coordinate(details.default_lat), defaultLng: coordinate(details.default_lng),
+    locale: details.locale === 'en' ? 'en' : 'ar', updatedAt: text(details.updated_at),
+  };
 }
 
 export async function listUserOrders(userId: string) {
