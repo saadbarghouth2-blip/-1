@@ -25,6 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import AdminLedger from '../components/admin/AdminLedger';
+import { fulfillmentLabels, prepareFulfillmentBatch, recordFulfillmentBatch, recordOrderFulfillment, type FulfillmentBatchPlan, type FulfillmentStatus } from '../services/orderFulfillment';
+import { classifyOrderMarket, isSaudiAnalyticsOrder, orderExclusionLabel } from '../lib/orderMarketEligibility';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
 import {
   loadAdminSalesDashboard,
@@ -141,6 +143,10 @@ export default function AdminDashboard() {
   const [downloadingInvoice, setDownloadingInvoice] = useState('');
   const [paymentStatusDrafts, setPaymentStatusDrafts] = useState<Record<string, AdminPaymentStatus>>({});
   const [updatingPaymentOrderId, setUpdatingPaymentOrderId] = useState('');
+  const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | FulfillmentStatus>('all');
+  const [updatingFulfillmentOrderId, setUpdatingFulfillmentOrderId] = useState('');
+  const [fulfillmentBatch,setFulfillmentBatch]=useState<FulfillmentBatchPlan|null>(null);
+  const [batchBusy,setBatchBusy]=useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const ordersSectionRef = useRef<HTMLElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
@@ -186,24 +192,29 @@ export default function AdminDashboard() {
       .sort((left, right) => Number(right) - Number(left));
   }, [orders]);
 
-  const periodOrders = useMemo(() => orders.filter((order) => {
+  const managementPeriodOrders = useMemo(() => orders.filter((order) => {
     const date = getOrderDate(order);
     if (!date) return false;
     if (selectedYear !== 'all' && String(date.getFullYear()) !== selectedYear) return false;
     return selectedMonth === 'all' || String(date.getMonth() + 1) === selectedMonth;
   }), [orders, selectedMonth, selectedYear]);
+  const analyticsOrders=useMemo(()=>orders.filter(isSaudiAnalyticsOrder),[orders]);
+  const analyticsIds=useMemo(()=>new Set(analyticsOrders.map(order=>order.id)),[analyticsOrders]);
+  const analyticsItems=useMemo(()=>items.filter(item=>analyticsIds.has(item.orderId)),[items,analyticsIds]);
+  const periodOrders=useMemo(()=>managementPeriodOrders.filter(isSaudiAnalyticsOrder),[managementPeriodOrders]);
 
   const availableSources = useMemo(() => Array.from(new Set(periodOrders.map((order) => order.channel || order.source).filter(Boolean))).sort(), [periodOrders]);
   const filteredOrders = useMemo(() => {
     const needle = orderSearch.trim().toLocaleLowerCase('ar');
-    return periodOrders.filter((order) => {
+    return managementPeriodOrders.filter((order) => {
+      if (fulfillmentFilter !== 'all' && (order.fulfillmentStatus ?? 'unknown') !== fulfillmentFilter) return false;
       if (statusFilter !== 'all' && order.paymentStatus !== statusFilter) return false;
       if (sourceFilter !== 'all' && (order.channel || order.source) !== sourceFilter) return false;
       if (!needle) return true;
       return [order.customerName, order.customerPhone, order.customerEmail, order.paymentReference, order.id]
         .some((value) => String(value ?? '').toLocaleLowerCase('ar').includes(needle));
     });
-  }, [orderSearch, periodOrders, sourceFilter, statusFilter]);
+  }, [orderSearch, managementPeriodOrders, sourceFilter, statusFilter, fulfillmentFilter]);
 
   const periodOrderIds = useMemo(() => new Set(periodOrders.map((order) => order.id)), [periodOrders]);
   const filteredItems = useMemo(() => items.filter((item) => periodOrderIds.has(item.orderId)), [items, periodOrderIds]);
@@ -353,6 +364,24 @@ export default function AdminDashboard() {
       setDownloadingInvoice('');
     }
   };
+
+  const handleFulfillmentUpdate = async (order: AdminOrder, status: FulfillmentStatus) => {
+    if (!dashboard?.fulfillmentConfigured || updatingFulfillmentOrderId) return;
+    const owner = accountRef.current;
+    setUpdatingFulfillmentOrderId(order.id); setError(''); setMessage('');
+    try {
+      await recordOrderFulfillment(session?.email, order.id, status);
+      if (owner !== accountRef.current) return;
+      setDashboard(current => current ? { ...current, orders: current.orders.map(row => row.id === order.id ? { ...row, fulfillmentStatus: status } : row), recentOrders: current.recentOrders.map(row => row.id === order.id ? { ...row, fulfillmentStatus: status } : row) } : current);
+      setMessage('تم حفظ حالة تنفيذ الطلب. حالة الدفع لم تتغير.');
+    } catch (nextError) { if (owner === accountRef.current) setError(nextError instanceof Error ? nextError.message : 'تعذر حفظ حالة التنفيذ.'); }
+    finally { setUpdatingFulfillmentOrderId(''); }
+  };
+  const prepareBatch=async(kind:FulfillmentBatchPlan['kind'])=>{setBatchBusy(true);setError('');try{setFulfillmentBatch(await prepareFulfillmentBatch(session?.email,kind));}catch(next){setError(next instanceof Error?next.message:'تعذر تجهيز مراجعة الحالات.');}finally{setBatchBusy(false);}};
+  const confirmBatch=async()=>{if(!fulfillmentBatch)return;setBatchBusy(true);setError('');try{
+    const backup=URL.createObjectURL(new Blob([JSON.stringify({createdAt:new Date().toISOString(),...fulfillmentBatch},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=backup;link.download='riq-fulfillment-before-batch.json';link.click();setTimeout(()=>URL.revokeObjectURL(backup),1000);
+    const count=await recordFulfillmentBatch(session?.email,fulfillmentBatch);setFulfillmentBatch(null);await loadDashboard();setMessage(`تم حفظ حالات ${count} طلب. لم تتغير المدفوعات أو المنتجات.`);
+  }catch(next){setError(next instanceof Error?next.message:'تعذر حفظ الحالات.');}finally{setBatchBusy(false);}};
 
   const handlePaymentStatusUpdate = async (order: AdminOrder) => {
     const nextStatus = paymentStatusDrafts[order.id] ?? order.paymentStatus;
@@ -513,7 +542,16 @@ export default function AdminDashboard() {
           </div>
         </section>}
 
-        {activeView === 'commission' && dashboard && dashboardOwner === accountRef.current && <Suspense fallback={<p className="p-6 text-sm text-slate-500">جاري تجهيز دراسة الأرباح…</p>}><AdminCommission key={session?.email} orders={orders} items={items} accountScope={`${new URL(import.meta.env.VITE_SUPABASE_URL || window.location.origin).hostname}:${session?.email?.toLowerCase() ?? 'unknown'}`} /></Suspense>}
+        {activeView === 'commission' && dashboard && dashboardOwner === accountRef.current && <Suspense fallback={<p className="p-6 text-sm text-slate-500">جاري تجهيز دراسة الأرباح…</p>}><AdminCommission key={session?.email} orders={analyticsOrders} items={analyticsItems} accountScope={`${new URL(import.meta.env.VITE_SUPABASE_URL || window.location.origin).hostname}:${session?.email?.toLowerCase() ?? 'unknown'}`} /></Suspense>}
+        {(activeView === 'overview' || activeView === 'orders') && <section className="mt-5 space-y-3" aria-label="تنفيذ الطلبات والتسليم">
+          <p className="rounded-xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">التقارير تشمل الطلبات السعودية غير الملغاة فقط. خارج السوق: {orders.filter(order=>classifyOrderMarket(order)==='egypt').length} · الدولة تحتاج مراجعة: {orders.filter(order=>classifyOrderMarket(order)==='review').length}. تبقى السجلات في إدارة الطلبات للمراجعة دون حذف.</p>
+          <div className="flex flex-wrap gap-2"><button type="button" disabled={!dashboard?.fulfillmentConfigured||batchBusy} onClick={()=>void prepareBatch('deliver_saudi')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">مراجعة اعتماد الطلبات السعودية الحالية كمستلمة</button><button type="button" disabled={!dashboard?.fulfillmentConfigured||batchBusy} onClick={()=>void prepareBatch('archive_egypt')} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 disabled:opacity-40">مراجعة أرشفة طلبات مصر التجريبية</button></div>
+          {fulfillmentBatch&&<div role="alertdialog" aria-label="مراجعة تغيير حالات الطلبات" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4"><h3 className="text-sm font-black">{fulfillmentBatch.kind==='deliver_saudi'?'اعتماد الاستلام للطلبات السعودية الحالية':'أرشفة الطلبات المصرية كملغاة'}</h3><p className="mt-2 text-xs leading-6">العدد المحدد: {fulfillmentBatch.rows.length}. لا يشمل هذا الطلبات المستقبلية. الملغي مسبقًا لن يتحول إلى مستلم. تُنزّل نسخة احتياطية للحالات السابقة قبل الحفظ، دون تغيير الدفع أو حذف الطلبات.</p><div className="mt-3 flex gap-2"><button type="button" disabled={batchBusy||!fulfillmentBatch.rows.length} onClick={()=>void confirmBatch()} className="rounded-lg bg-[#153b66] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{batchBusy?'جاري الحفظ…':'تأكيد حفظ الحالات الحالية'}</button><button type="button" disabled={batchBusy} onClick={()=>setFulfillmentBatch(null)} className="rounded-lg border bg-white px-3 py-2 text-xs font-bold">رجوع</button></div></div>}
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-black text-[#153b66]">تنفيذ الطلبات والتسليم</h2><p className="text-xs text-slate-500">التسليم مستقل عن الدفع؛ العمولة تخص الطلبات المستلمة فقط.</p></div>
+          {dashboard?.fulfillmentConfigured === false && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">حفظ حالات التسليم غير مفعّل بعد. لم نغيّر الطلبات القديمة أو نفترض أنها مستلمة. يلزم إعداد تخزين الحالات قبل استخدام الحفظ.</p>}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{(['delivered','pending','cancelled','unknown'] as FulfillmentStatus[]).map(status => <button type="button" key={status} onClick={()=>{setFulfillmentFilter(status);setOrdersPage(1);setActiveView('orders');}} className={`rounded-2xl border p-4 text-right ${status==='delivered'?'border-emerald-200 bg-emerald-50 text-emerald-800':status==='pending'?'border-amber-200 bg-amber-50 text-amber-800':status==='cancelled'?'border-rose-200 bg-rose-50 text-rose-800':'border-slate-200 bg-white text-slate-600'}`}><span className="text-xs font-bold">{fulfillmentLabels[status]}</span><strong className="mt-2 block text-2xl font-black">{managementPeriodOrders.filter(order=>classifyOrderMarket(order)==='saudi' && (order.fulfillmentStatus??'unknown')===status).length}</strong><span className="mt-1 block text-[11px]">طلب في الفترة المختارة</span></button>)}</div>
+          <label className="block text-xs font-bold text-slate-600">تصفية التنفيذ<select value={fulfillmentFilter} onChange={event=>{setFulfillmentFilter(event.target.value as 'all'|FulfillmentStatus);setOrdersPage(1);}} className="ms-2 rounded-lg border border-slate-200 bg-white p-2"><option value="all">كل حالات التنفيذ</option>{Object.entries(fulfillmentLabels).map(([status,label])=><option key={status} value={status}>{label}</option>)}</select></label>
+        </section>}
         {activeView === 'overview' && <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
           <MetricCard icon={ClipboardList} label="عدد الطلبات" value={String(totals.orders)} />
           <MetricCard icon={Wallet} label="قيمة المبيعات" value={formatSarPrice(totals.revenue, true)} />
@@ -549,11 +587,13 @@ export default function AdminDashboard() {
             </div>
             {paginatedOrders.map((order) => (
               <article key={order.id} className="rounded-[1.35rem] border border-slate-200 bg-white p-4 shadow-sm transition hover:border-sky-200 hover:shadow-md xl:grid xl:grid-cols-[minmax(150px,1.35fr)_minmax(86px,.75fr)_minmax(110px,.9fr)_minmax(170px,1fr)_auto] xl:items-center xl:gap-3">
+                {orderExclusionLabel(order)&&<p className="mb-2 rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-900 xl:col-span-5">{orderExclusionLabel(order)}</p>}
                 <div className="min-w-0"><h3 className="truncate font-black text-slate-900">{order.customerName || 'غير مسجل'}</h3><div className="mt-1 flex flex-wrap items-center gap-2"><span className="text-xs text-slate-500" dir="ltr">{order.customerPhone || '—'}</span><SourceBadge source={order.channel || order.source} /></div></div>
                 <div className="mt-3 xl:mt-0"><span className="text-[11px] font-bold text-slate-400 xl:hidden">المرجع</span><p className="font-mono text-xs font-bold text-slate-500" dir="ltr" title={order.paymentReference || order.id}>#{formatShortOrderReference(order.paymentReference || order.id)}</p></div>
                 <div className="mt-3 xl:mt-0"><span className="text-[11px] font-bold text-slate-400 xl:hidden">التاريخ والإجمالي</span><p className="text-xs text-slate-500">{getOrderDate(order)?.toLocaleDateString('ar-SA') ?? '—'}</p><strong className="mt-1 block text-sm text-[#153b66]">{formatSarPrice(order.finalTotal, true)}</strong></div>
                 <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 xl:mt-0"><select aria-label={`حالة دفع طلب ${order.paymentReference || order.id}`} value={paymentStatusDrafts[order.id] ?? order.paymentStatus} onChange={(event) => setPaymentStatusDrafts((current) => ({ ...current, [order.id]: event.target.value as AdminPaymentStatus }))} className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black"><option value="unpaid">غير مدفوع</option><option value="pending_verification">قيد المراجعة</option><option value="paid">مدفوع</option></select><button type="button" aria-label="حفظ حالة الدفع" title="حفظ حالة الدفع" onClick={() => void handlePaymentStatusUpdate(order)} disabled={updatingPaymentOrderId === order.id || (paymentStatusDrafts[order.id] ?? order.paymentStatus) === order.paymentStatus} className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">{updatingPaymentOrderId === order.id ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}</button></div>
                 <div className="mt-3 flex items-center gap-2 xl:mt-0"><button type="button" aria-label="تنزيل الفاتورة PDF" title="تنزيل الفاتورة PDF" onClick={() => void handleInvoiceDownload(order, 'pdf')} disabled={Boolean(downloadingInvoice)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#153b66] text-white disabled:cursor-wait disabled:opacity-40"><FileText className="h-4 w-4" /></button><button type="button" aria-label="تنزيل الفاتورة صورة" title="تنزيل الفاتورة صورة" onClick={() => void handleInvoiceDownload(order, 'png')} disabled={Boolean(downloadingInvoice)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-800 disabled:cursor-wait disabled:opacity-40"><ImageIcon className="h-4 w-4" /></button><button type="button" aria-label="عرض تفاصيل الطلب" title="عرض التفاصيل" onClick={(event) => openOrderDrawer(order.id, event.currentTarget)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#153b66] transition hover:bg-sky-50"><Eye className="h-4 w-4" /></button></div>
+                <div className="mt-3 border-t border-slate-100 pt-3 xl:col-span-5"><FulfillmentEditor order={order} enabled={Boolean(dashboard?.fulfillmentConfigured) && (!updatingFulfillmentOrderId || updatingFulfillmentOrderId === order.id)} busy={updatingFulfillmentOrderId === order.id} onSave={status=>void handleFulfillmentUpdate(order,status)} /></div>
               </article>
             ))}
             {!filteredOrders.length && <p className="rounded-xl bg-slate-50 p-8 text-center text-sm font-bold text-slate-500">لا توجد طلبات مطابقة.</p>}
@@ -631,6 +671,13 @@ export default function AdminDashboard() {
 
 function FilterSelect({ label, value, onChange, icon, children }: { label: string; value: string; onChange: (value: string) => void; icon: ReactNode; children: ReactNode }) {
   return <label className="min-w-[170px]"><span className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-slate-500">{icon}{label}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-[#153b66]">{children}</select></label>;
+}
+
+function FulfillmentEditor({ order, enabled, busy, onSave }: { order: AdminOrder; enabled: boolean; busy: boolean; onSave: (status: FulfillmentStatus) => void }) {
+  const current = order.fulfillmentStatus ?? 'unknown';
+  const [draft, setDraft] = useState<FulfillmentStatus>(current);
+  useEffect(()=>setDraft(current),[current]);
+  return <div className="flex flex-wrap items-center gap-2"><span className={`rounded-lg px-3 py-2 text-xs font-black ${current==='delivered'?'bg-emerald-100 text-emerald-800':current==='cancelled'?'bg-rose-50 text-rose-800':'bg-amber-50 text-amber-900'}`}>{fulfillmentLabels[current]}</span><select aria-label={`حالة تسليم الطلب ${order.paymentReference||order.id}`} disabled={!enabled||busy} value={draft} onChange={event=>setDraft(event.target.value as FulfillmentStatus)} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs disabled:opacity-50"><option value="unknown" disabled>حدد التنفيذ</option><option value="pending">قيد التنفيذ</option><option value="delivered">تم التسليم للعميل</option><option value="cancelled">ملغي / لم يستلم</option></select><button type="button" disabled={!enabled||busy||draft==='unknown'||draft===current} onClick={()=>onSave(draft)} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white disabled:bg-slate-200 disabled:text-slate-500">{busy?'جاري الحفظ…':'حفظ التنفيذ'}</button></div>;
 }
 
 function MetricCard({ icon: Icon, label, value, tone = 'navy' }: { icon: typeof Wallet; label: string; value: string; tone?: 'navy' | 'amber' | 'sky' }) {

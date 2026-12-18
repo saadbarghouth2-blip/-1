@@ -19,3 +19,7 @@ docs/mobile-release/apk/*.apk
 .kilo/
 output/
 tmp/
+
+# Private supplier invoices and local cost imports must never be published.
+private/
+public/الفواتير/

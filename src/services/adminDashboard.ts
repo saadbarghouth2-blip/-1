@@ -1,7 +1,10 @@
 import { isCurrentUserProductAdmin } from './productAdmin';
+import { loadOrderFulfillment, type FulfillmentStatus } from './orderFulfillment';
+import { isSaudiAnalyticsOrder } from '../lib/orderMarketEligibility';
 import { getSupabaseClient, getSupabaseConfigError, isSupabaseConfigured } from '../lib/supabase';
 
 export type AdminOrder = {
+  fulfillmentStatus?: FulfillmentStatus;
   financialDataIssues?: string[];
   paymentEventStatus?: 'initiated' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded';
   id: string;
@@ -36,6 +39,7 @@ export type AdminOrderItem = {
 };
 
 export type AdminSalesDashboard = {
+  fulfillmentConfigured?: boolean;
   totalOrders: number;
   totalRevenue: number;
   totalItems: number;
@@ -229,10 +233,11 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
   }
 
   const client = getClient();
-  const [orderRows, itemRows, latestPaymentEvents] = await Promise.all([
+  const [orderRows, itemRows, latestPaymentEvents, fulfillment] = await Promise.all([
     loadAllOrderRows(client),
     loadAllOrderItemRows(client),
     loadLatestPaymentEvents(client),
+    loadOrderFulfillment(),
   ]);
 
   const rawMoneyIssues = (fields: Record<string, unknown>) => Object.entries(fields).filter(([, value]) => value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0).map(([name]) => `قيمة مالية ناقصة أو غير صالحة: ${name}`);
@@ -240,6 +245,7 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
     const orderMetadata = parseOrderNotes(order.customer_notes, order.source);
     return {
       id: order.id,
+      fulfillmentStatus: fulfillment.statuses.get(order.id) ?? 'unknown',
       financialDataIssues: rawMoneyIssues({ subtotal: order.subtotal, finalTotal: order.final_total, deliveryFee: order.delivery_fee, discount: order.discount }),
       paymentEventStatus: latestPaymentEvents.get(order.id),
       paymentReference: order.payment_reference,
@@ -273,11 +279,14 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
     image: item.image,
   })) satisfies AdminOrderItem[];
 
-  const totalRevenue = orders.reduce((sum, order) => sum + order.finalTotal, 0);
-  const totalItems = orders.reduce((sum, order) => sum + order.totalItems, 0);
+  const analyticsOrders=orders.filter(isSaudiAnalyticsOrder);
+  const analyticsIds=new Set(analyticsOrders.map(order=>order.id));
+  const totalRevenue = analyticsOrders.reduce((sum, order) => sum + order.finalTotal, 0);
+  const totalItems = analyticsOrders.reduce((sum, order) => sum + order.totalItems, 0);
   const products = new Map<string, { productId: string; name: string; quantity: number; revenue: number }>();
 
   items.forEach((item) => {
+    if(!analyticsIds.has(item.orderId))return;
     const current = products.get(item.productId) ?? {
       productId: item.productId,
       name: item.name,
@@ -291,10 +300,11 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
   });
 
   return {
-    totalOrders: orders.length,
+    fulfillmentConfigured: fulfillment.configured,
+    totalOrders: analyticsOrders.length,
     totalRevenue,
     totalItems,
-    averageOrderValue: orders.length > 0 ? totalRevenue / orders.length : 0,
+    averageOrderValue: analyticsOrders.length > 0 ? totalRevenue / analyticsOrders.length : 0,
     orders,
     items,
     recentOrders: orders.slice(0, 12),

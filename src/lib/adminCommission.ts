@@ -1,11 +1,14 @@
+import { validCostSaleVariant, saleVariantMatchesSnapshot, type CostSaleVariant } from './saleVariantCost';
 import type { AdminOrder, AdminOrderItem } from '../services/adminDashboard';
+import { validPurchaseSalePolicy, type PurchaseSalePolicy } from './purchaseSaleCommission';
 export const COMMISSION_RATE = 0.05;
 export type VatMode = 'unknown' | 'not_registered' | 'registered';
 export type CostInput = { amount: number | null; basis: 'unknown' | 'net' | 'gross'; deductibleVat: number | null };
-export type UnitCostVersion = CostInput & { id: string; productId: string; effectiveFrom: string };
+export type InvoiceCostSource = { observationId:string;invoiceRef:string;invoiceDate:string;purchaseUnitsPerSale:number;unitGrossSar:number;vatRate:number|null };
+export type UnitCostVersion = CostInput & { id: string; productId: string; effectiveFrom: string; invoiceSource?:InvoiceCostSource; unitFingerprint?:string; saleVariant?:CostSaleVariant; purchaseEvidence?:{invoiceRefs:string[];observationIds:string[];unitConfirmation:string} };
 export type OrderCostDraft = { delivery: CostInput; gateway: CostInput; other: CostInput; refundGross: number | null; returnedCostCredit: number | null; outputVat: number | null };
 export type PeriodCostDraft = { operations: CostInput; marketing: CostInput; other: CostInput };
-export type CommissionDraft = { version: 1; vatMode: VatMode; unitCosts: UnitCostVersion[]; orders: Record<string, OrderCostDraft>; periods: Record<string, PeriodCostDraft> };
+export type CommissionDraft = { version: 1; vatMode: VatMode; unitCosts: UnitCostVersion[]; orders: Record<string, OrderCostDraft>; periods: Record<string, PeriodCostDraft>; purchaseSalePolicy?:PurchaseSalePolicy; liveTaxPolicy?:{basis:'unknown'|'inclusive'|'exclusive';rate:number|null}; liveUnitExpenses?:Record<string,CostInput>;liveUnitExpenseFingerprints?:Record<string,string>;liveUnitApprovals?:Record<string,string> };
 export const emptyCost = (): CostInput => ({ amount: null, basis: 'unknown', deductibleVat: null });
 export const emptyOrderCost = (): OrderCostDraft => ({ delivery: emptyCost(), gateway: emptyCost(), other: emptyCost(), refundGross: null, returnedCostCredit: null, outputVat: null });
 export const emptyPeriodCost = (): PeriodCostDraft => ({ operations: emptyCost(), marketing: emptyCost(), other: emptyCost() });
@@ -37,13 +40,15 @@ export function unitCostAt(versions: UnitCostVersion[], productId: string, day: 
 }
 export function appendUnitCost(draft: CommissionDraft, version: UnitCostVersion): CommissionDraft {
   if(!version.productId||!validDay(version.effectiveFrom)||!validAmount(version.amount)||version.basis==='unknown')throw new Error('أكمل المنتج وتاريخ السريان وقيمة وأساس التكلفة.');
-  if(costValue(version,draft.vatMode)===null)throw new Error('حدد المعالجة الضريبية وأكمل أساس التكلفة والضريبة القابلة للاسترداد أولًا.');
+  // Capture actual gross invoice costs without inventing recoverable VAT. Reports
+  // that need net accounting remain blocked until their own tax inputs are known.
+  if(version.basis!=='gross'&&costValue(version,draft.vatMode)===null)throw new Error('حدد المعالجة الضريبية للتكلفة الصافية أولًا.');
   if(draft.unitCosts.some(v=>v.productId===version.productId&&v.effectiveFrom===version.effectiveFrom))throw new Error('يوجد سعر في نفس التاريخ؛ أضف تاريخ سريان جديدًا للحفاظ على النسخ السابقة.');
   return {...draft,unitCosts:[...draft.unitCosts,version]};
 }
 export type CommissionOrderRow = { order: AdminOrder; missing: string[]; productCost: number | null; delivery: number | null; gateway: number | null; other: number | null; refund: number | null; outputVat: number | null; netRevenue: number | null; margin: number | null };
 export type CommissionProductRow = { productId: string; name: string; quantity: number; lineRevenue: number; acquisitionCost: number | null; missingUnits: number };
-export function calculateCommission(orders: AdminOrder[], items: AdminOrderItem[], draft: CommissionDraft, range: {start:string;end:string}, paidOnly=true) {
+export function calculateCommission(orders: AdminOrder[], items: AdminOrderItem[], draft: CommissionDraft, range: {start:string;end:string}, paidOnly=true, unitVerification?:{catalogReady:boolean;currentUnitFingerprints:Record<string,string>}) {
   const rangeValid=validDay(range.start)&&validDay(range.end)&&range.start<=range.end;
   const selected=rangeValid?orders.filter(order=>{const day=saudiDay(order.createdAt);return day&&day>=range.start&&day<=range.end&&(!paidOnly||order.paymentStatus==='paid'||order.paymentEventStatus==='refunded');}):[];
   const productMap=new Map<string,CommissionProductRow>();
@@ -56,7 +61,10 @@ export function calculateCommission(orders: AdminOrder[], items: AdminOrderItem[
       missing.push(...(item.financialDataIssues??[]));
       if(!validAmount(item.lineTotal))missing.push('قيمة بند غير صالحة');
       const quantityValid=Number.isSafeInteger(item.quantity)&&item.quantity>0;
-      const unit=costValue(unitCostAt(draft.unitCosts,item.productId,day),draft.vatMode);
+      const version=unitCostAt(draft.unitCosts,item.productId,day);
+      const unit=costValue(version,draft.vatMode);
+      if(version?.saleVariant&&!saleVariantMatchesSnapshot(version.saleVariant,item.name))missing.push('نسخة تكلفة تخص330مل×40 فقط؛ لقطة مقاس أو كراتين الطلب غير مطابقة');
+      if(unitVerification&&version){const current=unitVerification.currentUnitFingerprints[item.productId];if(!unitVerification.catalogReady)missing.push('قراءة تعريف وحدة البيع غير مكتملة');else if(!version.unitFingerprint)missing.push('نسخة تكلفة بلا وصف وحدة تاريخي موثق');else if(!current||version.unitFingerprint!==current)missing.push('تعريف وحدة البيع تغير أو حذف؛ لقطة وحدة الطلب التاريخية غير متاحة');}
       if(!quantityValid||!item.productId||unit===null){completeProducts=false;missing.push(`تكلفة وحدة ${item.name}`);}else acquisition+=money(unit)*item.quantity;
       lineSubtotal+=money(item.lineTotal);
       const product=productMap.get(item.productId)??{productId:item.productId,name:item.name,quantity:0,lineRevenue:0,acquisitionCost:0,missingUnits:0};
@@ -99,8 +107,15 @@ export function parseCommissionDraft(raw: string): CommissionDraft {
   const value=JSON.parse(raw) as CommissionDraft;
   const validCost=(cost:CostInput)=>cost&&['unknown','net','gross'].includes(cost.basis)&&(cost.amount===null||validAmount(cost.amount))&&(cost.deductibleVat===null||validAmount(cost.deductibleVat));
   if(!value||value.version!==1||!['unknown','not_registered','registered'].includes(value.vatMode)||!Array.isArray(value.unitCosts)||!value.orders||!value.periods)throw new Error('مسودة غير صالحة');
-  if(!value.unitCosts.every(v=>typeof v.id==='string'&&typeof v.productId==='string'&&validDay(v.effectiveFrom)&&validCost(v)))throw new Error('تكلفة منتج غير صالحة');
+  if(value.unitCosts.some(v=>v.saleVariant!==undefined&&!validCostSaleVariant(v.saleVariant)))throw new Error('تعريف مقاس تكلفة غير صالح');
+  if(value.purchaseSalePolicy!==undefined&&!validPurchaseSalePolicy(value.purchaseSalePolicy))throw new Error('سياسة عمولة فرق السعر غير صالحة');
+  if(value.unitCosts.some(v=>v.purchaseEvidence&&(!Array.isArray(v.purchaseEvidence.invoiceRefs)||!Array.isArray(v.purchaseEvidence.observationIds)||v.purchaseEvidence.invoiceRefs.length>100||v.purchaseEvidence.observationIds.length>100||!v.purchaseEvidence.invoiceRefs.every(s=>typeof s==='string'&&s.length<=100)||!v.purchaseEvidence.observationIds.every(s=>typeof s==='string'&&s.length<=160)||typeof v.purchaseEvidence.unitConfirmation!=='string'||v.purchaseEvidence.unitConfirmation.length>1000)))throw new Error('مراجع تكلفة شراء غير صالحة');
+  if(!value.unitCosts.every(v=>typeof v.id==='string'&&typeof v.productId==='string'&&validDay(v.effectiveFrom)&&validCost(v)&&(v.unitFingerprint===undefined||(typeof v.unitFingerprint==='string'&&v.unitFingerprint.length<=20000))&&(!v.invoiceSource||(typeof v.invoiceSource.observationId==='string'&&v.invoiceSource.observationId.length<=160&&typeof v.invoiceSource.invoiceRef==='string'&&v.invoiceSource.invoiceRef.length<=100&&validDay(v.invoiceSource.invoiceDate)&&typeof v.invoiceSource.purchaseUnitsPerSale==='number'&&Number.isFinite(v.invoiceSource.purchaseUnitsPerSale)&&v.invoiceSource.purchaseUnitsPerSale>0&&validAmount(v.invoiceSource.unitGrossSar)&&(v.invoiceSource.vatRate===null||(typeof v.invoiceSource.vatRate==='number'&&Number.isFinite(v.invoiceSource.vatRate)&&v.invoiceSource.vatRate>=0&&v.invoiceSource.vatRate<=100))))))throw new Error('تكلفة منتج غير صالحة');
   if(!Object.values(value.orders).every(o=>o&&validCost(o.delivery)&&validCost(o.gateway)&&validCost(o.other)&&(o.refundGross===null||validAmount(o.refundGross))&&(o.outputVat===null||validAmount(o.outputVat))&&(o.returnedCostCredit===null||validAmount(o.returnedCostCredit))))throw new Error('مسودة طلب غير صالحة');
   if(!Object.values(value.periods).every(p=>p&&validCost(p.operations)&&validCost(p.marketing)&&validCost(p.other)))throw new Error('مسودة فترة غير صالحة');
+  if(value.liveTaxPolicy&&(!['unknown','inclusive','exclusive'].includes(value.liveTaxPolicy.basis)||!(value.liveTaxPolicy.rate===null||(typeof value.liveTaxPolicy.rate==='number'&&Number.isFinite(value.liveTaxPolicy.rate)&&value.liveTaxPolicy.rate>=0&&value.liveTaxPolicy.rate<=100))))throw new Error('سياسة ضريبة السيناريو غير صالحة');
+  if(value.liveUnitExpenses&&(!value.liveUnitExpenses||Array.isArray(value.liveUnitExpenses)||!Object.values(value.liveUnitExpenses).every(validCost)))throw new Error('مصروفات سيناريو الوحدة غير صالحة');
+  if(value.liveUnitExpenseFingerprints&&(typeof value.liveUnitExpenseFingerprints!=='object'||Array.isArray(value.liveUnitExpenseFingerprints)||!Object.values(value.liveUnitExpenseFingerprints).every(v=>typeof v==='string'&&v.length<=20000)))throw new Error('تعريف وحدات مصروفات السيناريو غير صالح');
+  if(value.liveUnitApprovals&&(typeof value.liveUnitApprovals!=='object'||Array.isArray(value.liveUnitApprovals)||!Object.values(value.liveUnitApprovals).every(v=>typeof v==='string'&&v.length<=20000)))throw new Error('اعتمادات وحدات السيناريو غير صالحة');
   return value;
 }

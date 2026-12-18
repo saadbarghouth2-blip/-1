@@ -1,3 +1,4 @@
+import { announceCatalogRevision } from '../lib/catalogRevision';
 import type { Product } from '../data/products';
 import {
   catalogGroups,
@@ -154,14 +155,15 @@ function toCityRule(row: CityDeliveryRuleRow): CityDeliveryRule {
   };
 }
 
-async function attachCityDeliveryRules(products: Product[]) {
+async function attachCityDeliveryRules(products: Product[], signal?: AbortSignal) {
   if (products.length === 0) return products;
   const client = getClient();
-  const { data, error } = await client
-    .from('product_city_delivery_rules')
+  const request = client.from('product_city_delivery_rules')
     .select('product_id, city_id, is_available, delivery_mode, delivery_fee')
     .in('product_id', products.map((product) => product.id));
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
 
+  if (signal?.aborted) throw new Error('تم إيقاف قراءة قواعد المدن.');
   // The table is intentionally additive and may not be installed during a
   // gradual rollout. In that case every product keeps its current behavior.
   if (error) {
@@ -288,20 +290,13 @@ export async function listPublishedProducts() {
   return attachCityDeliveryRules((data ?? []).map((row) => toProduct(row as ProductRow)));
 }
 
-export async function listAdminProducts() {
+export async function listAdminProducts(signal?: AbortSignal) {
   const client = getClient();
-  const { data, error } = await client
-    .from('products')
-    .select('*')
-    .order('catalog_order', { ascending: true });
-
-  if (error) {
-    throw error;
-  }
-
-  return attachCityDeliveryRules((data ?? []).map((row) => toProduct(row as ProductRow)));
+  const request = client.from('products').select('*').order('catalog_order', { ascending: true });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw error;
+  return attachCityDeliveryRules((data ?? []).map((row) => toProduct(row as ProductRow)), signal);
 }
-
 async function preflightCityDeliveryRules(rules: CityDeliveryRule[] | undefined) {
   if (!rules || rules.length === 0) return;
   const client = getClient();
@@ -348,6 +343,7 @@ export async function createProduct(input: ProductInput) {
 
   const product = toProduct(data as ProductRow);
   const cityRulesWarning = await saveCityDeliveryRules(product.id, input.cityDeliveryRules);
+  announceCatalogRevision();
   return { product: { ...product, cityDeliveryRules: input.cityDeliveryRules ?? [] }, cityRulesWarning } satisfies ProductSaveResult;
 }
 
@@ -367,6 +363,7 @@ export async function updateProduct(id: string, input: ProductInput) {
 
   const product = toProduct(data as ProductRow);
   const cityRulesWarning = await saveCityDeliveryRules(product.id, input.cityDeliveryRules);
+  announceCatalogRevision();
   return { product: { ...product, cityDeliveryRules: input.cityDeliveryRules ?? [] }, cityRulesWarning } satisfies ProductSaveResult;
 }
 
@@ -377,6 +374,7 @@ export async function deleteProduct(id: string) {
   if (error) {
     throw error;
   }
+  announceCatalogRevision();
 }
 
 export async function uploadProductImage(file: File, productId: string) {
