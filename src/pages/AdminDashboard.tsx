@@ -489,12 +489,12 @@ export default function AdminDashboard() {
   return (
     <main className="riq-admin-shell relative min-h-screen py-6 sm:py-8" dir="rtl">
       <div className="mx-auto w-full max-w-[1680px] px-3 sm:px-5 lg:px-6">
-        <section className="overflow-hidden rounded-[1.5rem] bg-[#153b66] p-4 text-white shadow-[0_24px_64px_-42px_rgba(21,59,102,0.62)] sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <section className={`overflow-hidden rounded-[1.5rem] bg-[#153b66] text-white shadow-[0_24px_64px_-42px_rgba(21,59,102,0.62)] ${activeView === 'commission' ? 'px-4 py-3 sm:px-5' : 'p-4 sm:p-5'}`}>
+          <div className={activeView === 'commission' ? 'flex flex-wrap items-center justify-between gap-3' : 'flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between'}>
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold"><BarChart3 className="h-4 w-4" /> مركز المبيعات</div>
-              <h1 className="mt-2 text-2xl font-black sm:text-3xl">لوحة متابعة المبيعات</h1>
-              <p className="mt-1 max-w-2xl text-xs leading-6 text-white/75">عرض شامل لكل الطلبات من جميع المصادر مع تفاصيل شهرية وسنوية وتحليل المنتجات.</p>
+              {activeView !== 'commission' && <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold"><BarChart3 className="h-4 w-4" /> مركز المبيعات</div>}
+              <h1 className={activeView === 'commission' ? 'text-lg font-black sm:text-xl' : 'mt-2 text-2xl font-black sm:text-3xl'}>{activeView === 'commission' ? 'لوحة الإدارة' : 'لوحة متابعة المبيعات'}</h1>
+              {activeView !== 'commission' && <p className="mt-1 max-w-2xl text-xs leading-6 text-white/75">عرض شامل لكل الطلبات من جميع المصادر مع تفاصيل شهرية وسنوية وتحليل المنتجات.</p>}
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void loadDashboard()} disabled={isBusy} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm font-bold disabled:opacity-60">
@@ -516,13 +516,13 @@ export default function AdminDashboard() {
           </div>
         </nav>
 
-        <section className="mt-3 flex flex-col gap-3 rounded-[1.1rem] border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        {activeView !== 'commission' && <section className="mt-3 flex flex-col gap-3 rounded-[1.1rem] border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#153b66] shadow-sm"><ShieldCheck className="h-5 w-5" /></span>
             <div><h2 className="text-sm font-black text-[#153b66]">بيانات الطلبات محفوظة</h2><p className="mt-1 text-xs leading-5 text-slate-600">حالة الدفع قابلة للتحديث مع الاحتفاظ بسجل التغييرات، وتنعكس الحالة المحفوظة في الفاتورة.</p></div>
           </div>
           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-black text-emerald-700"><Lock className="h-3.5 w-3.5" /> سجل محفوظ</span>
-        </section>
+        </section>}
 
         <p className="sr-only" role="status" aria-live="polite">{isBusy ? 'جاري تحميل بيانات المبيعات.' : 'اكتمل تحميل بيانات المبيعات.'}</p>
         {message && <section role="status" aria-live="polite" className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{message}</section>}
