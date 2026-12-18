@@ -2,6 +2,8 @@ import { isCurrentUserProductAdmin } from './productAdmin';
 import { getSupabaseClient, getSupabaseConfigError, isSupabaseConfigured } from '../lib/supabase';
 
 export type AdminOrder = {
+  financialDataIssues?: string[];
+  paymentEventStatus?: 'initiated' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded';
   id: string;
   paymentReference: string;
   customerName: string;
@@ -23,6 +25,7 @@ export type AdminOrder = {
 };
 
 export type AdminOrderItem = {
+  financialDataIssues?: string[];
   orderId: string;
   productId: string;
   name: string;
@@ -232,10 +235,13 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
     loadLatestPaymentEvents(client),
   ]);
 
+  const rawMoneyIssues = (fields: Record<string, unknown>) => Object.entries(fields).filter(([, value]) => value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0).map(([name]) => `قيمة مالية ناقصة أو غير صالحة: ${name}`);
   const orders = orderRows.map((order) => {
     const orderMetadata = parseOrderNotes(order.customer_notes, order.source);
     return {
       id: order.id,
+      financialDataIssues: rawMoneyIssues({ subtotal: order.subtotal, finalTotal: order.final_total, deliveryFee: order.delivery_fee, discount: order.discount }),
+      paymentEventStatus: latestPaymentEvents.get(order.id),
       paymentReference: order.payment_reference,
       customerName: order.customer_name,
       customerPhone: order.customer_phone,
@@ -257,6 +263,7 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
   }) satisfies AdminOrder[];
 
   const items = itemRows.map((item) => ({
+    financialDataIssues: rawMoneyIssues({ quantity: item.quantity, unitPrice: item.unit_price, lineTotal: item.line_total }),
     orderId: item.order_id,
     productId: item.product_id,
     name: item.name,

@@ -37,6 +37,7 @@ import { PRODUCT_ADMIN_EMAIL } from '../services/productAdmin';
 import { formatSarPrice } from '../lib/utils';
 import { downloadInvoice, printInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
 
+const AdminCommission = lazy(() => import('../components/admin/AdminCommission'));
 const AdminSalesMap = lazy(() => import('../components/admin/AdminSalesMap'));
 
 const ARABIC_MONTHS = [
@@ -44,7 +45,7 @@ const ARABIC_MONTHS = [
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
-type AdminView = 'overview' | 'orders' | 'map' | 'products' | 'reports' | 'customers' | 'collections' | 'invoices';
+type AdminView = 'overview' | 'orders' | 'map' | 'products' | 'reports' | 'customers' | 'collections' | 'invoices' | 'commission';
 
 const ADMIN_VIEWS: Array<{ id: AdminView; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
@@ -55,6 +56,7 @@ const ADMIN_VIEWS: Array<{ id: AdminView; label: string; icon: typeof LayoutDash
   { id: 'customers', label: 'العملاء', icon: Users },
   { id: 'collections', label: 'التحصيل', icon: Wallet },
   { id: 'invoices', label: 'الفواتير', icon: FileText },
+  { id: 'commission', label: 'الأرباح والعمولة', icon: Wallet },
 ];
 
 type PeriodSummary = {
@@ -122,6 +124,10 @@ export default function AdminDashboard() {
   const [token, setToken] = useState('');
   const [loginStep, setLoginStep] = useState<'email' | 'otp'>('email');
   const [dashboard, setDashboard] = useState<AdminSalesDashboard | null>(null);
+  const [dashboardOwner, setDashboardOwner] = useState<string | null>(null);
+  const dashboardRequest = useRef(0);
+  const accountRef = useRef<string | null>(null);
+  accountRef.current = session?.email?.trim().toLowerCase() ?? null;
   const [selectedYear, setSelectedYear] = useState('all');
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [ordersPage, setOrdersPage] = useState(1);
@@ -151,19 +157,25 @@ export default function AdminDashboard() {
   };
 
   const loadDashboard = useCallback(async () => {
+    const requestId = ++dashboardRequest.current;
+    const owner = session?.email?.trim().toLowerCase() ?? null;
+    setDashboard(null);setDashboardOwner(null);
     setIsBusy(true);
     setError('');
     try {
-      setDashboard(await loadAdminSalesDashboard(session?.email));
+      const nextDashboard = await loadAdminSalesDashboard(session?.email);
+      if (requestId !== dashboardRequest.current || owner !== accountRef.current) return;
+      setDashboard(nextDashboard);setDashboardOwner(owner);
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : 'تعذر تحميل لوحة المبيعات.');
+      if (requestId === dashboardRequest.current && owner === accountRef.current) setError(nextError instanceof Error ? nextError.message : 'تعذر تحميل لوحة المبيعات.');
     } finally {
-      setIsBusy(false);
+      if (requestId === dashboardRequest.current) setIsBusy(false);
     }
   }, [session?.email]);
 
   useEffect(() => {
     if (authReady && session?.email) void loadDashboard();
+    else { dashboardRequest.current += 1;setDashboard(null);setDashboardOwner(null); }
   }, [authReady, loadDashboard, session?.email]);
 
   const orders = useMemo(() => dashboard?.orders ?? dashboard?.recentOrders ?? [], [dashboard]);
@@ -487,7 +499,7 @@ export default function AdminDashboard() {
         {message && <section role="status" aria-live="polite" className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-800">{message}</section>}
         {error && <section role="alert" aria-live="assertive" className="mt-4 rounded-[1.4rem] border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</section>}
 
-        {activeView !== 'map' && <section className="mt-6 rounded-[1.6rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.3)] sm:p-5">
+        {activeView !== 'map' && activeView !== 'commission' && <section className="mt-6 rounded-[1.6rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.3)] sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#153b66]/10 text-[#153b66]"><Filter className="h-5 w-5" /></span><div><h2 className="font-black text-slate-900">تصفية الفترة</h2><p className="text-xs text-slate-500">كل الأرقام والجداول التالية تتبع الاختيار.</p></div></div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -501,6 +513,7 @@ export default function AdminDashboard() {
           </div>
         </section>}
 
+        {activeView === 'commission' && dashboard && dashboardOwner === accountRef.current && <Suspense fallback={<p className="p-6 text-sm text-slate-500">جاري تجهيز دراسة الأرباح…</p>}><AdminCommission key={session?.email} orders={orders} items={items} accountScope={`${new URL(import.meta.env.VITE_SUPABASE_URL || window.location.origin).hostname}:${session?.email?.toLowerCase() ?? 'unknown'}`} /></Suspense>}
         {activeView === 'overview' && <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
           <MetricCard icon={ClipboardList} label="عدد الطلبات" value={String(totals.orders)} />
           <MetricCard icon={Wallet} label="قيمة المبيعات" value={formatSarPrice(totals.revenue, true)} />
