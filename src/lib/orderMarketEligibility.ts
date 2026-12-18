@@ -12,6 +12,9 @@ function insideRing(lat:number,lng:number,ring:number[][]){
   return inside;
 }
 export function isInsideSaudiOutline(lat:number,lng:number){return insideRing(lat,lng,outline.coordinates[0]);}
+// The simplified coastline omits small Saudi coastal areas such as Jubail.
+// Accept a 10 km boundary tolerance only with an explicit Saudi country label.
+function nearSaudiOutline(lat:number,lng:number){const scale=Math.cos(lat*Math.PI/180),ring=outline.coordinates[0];for(let i=1;i<ring.length;i++){const ax=(ring[i-1][0]-lng)*scale,ay=ring[i-1][1]-lat,bx=(ring[i][0]-lng)*scale,by=ring[i][1]-lat,dx=bx-ax,dy=by-ay,length=dx*dx+dy*dy;const t=length?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/length)):0;if(Math.hypot(ax+t*dx,ay+t*dy)*111.2<=10)return true;}return false;}
 export function classifyOrderMarket(order: MarketOrder): OrderMarket {
   const address=(order.customerAddress??'').normalize('NFKC').toLowerCase();
   const lat=order.customerLat,lng=order.customerLng;
@@ -20,6 +23,7 @@ export function classifyOrderMarket(order: MarketOrder): OrderMarket {
   const egyptCountry=/(?:^|[،,\n-])\s*(?:مصر|جمهورية مصر العربية|egypt)\s*$/.test(address)||address.trim()==='egypt'||address.trim()==='مصر';
   if(egyptCountry)return 'egypt';
   if(typeof lat==='number'&&typeof lng==='number'&&isInsideSaudiOutline(lat,lng))return 'saudi';
+  if(hasCoordinates&&/(?:السعودية|السعوديه|saudi arabia)/.test(address)&&nearSaudiOutline(lat,lng))return 'saudi';
   if(hasCoordinates)return 'review';
   if(/القاهرة|الجيزة|\bcairo\b|\bgiza\b/.test(address))return 'review';
   if(/السعودية|السعوديه|الرياض|الدمام|الأحساء|الاحساء|الهفوف|جدة|جده|مكة|المدينة المنورة|\bsaudi\b|\briyadh\b|\bdammam\b|\bahsa\b|\bjeddah\b/.test(address))return 'saudi';
