@@ -1,5 +1,7 @@
 # تشغيل N-Genius Online في متجر ريق
 
+**ابدأ من [قائمة التجهيز والاختبار والتفعيل](./ngenius-activation-checklist-ar.md)**. الكود جاهز للتجربة بعد استلام بيانات الشركة؛ لا يوجد اعتماد Live أو اختبار حقيقي مؤكد حتى الآن. لا تُشغّل SQL أو تغيّر قاعدة الإنتاج لإتمام نشر هذه التعديلات.
+
 تم تجهيز التكامل على **Hosted Payment Page**: بيانات البطاقة لا تدخل موقع ريق، والعميل ينتقل لصفحة الدفع المؤمّنة لدى Network International. لا يوجد مفتاح سري في الواجهة أو GitHub.
 
 ## المتغيرات السرية في Supabase
@@ -8,6 +10,7 @@
 
 ```text
 NGENIUS_API_KEY=<Service Account API key>
+NGENIUS_PAYMENTS_ENABLED=false
 NGENIUS_OUTLET_REFERENCE=<Outlet Reference>
 NGENIUS_ENVIRONMENT=live
 NGENIUS_REALM=NIARABIA
@@ -22,10 +25,13 @@ NGENIUS_WEBHOOK_HEADER_VALUE=<long-random-secret>
 
 ```bash
 supabase functions deploy ngenius-create-payment
+supabase functions deploy ngenius-payment-status
 supabase functions deploy ngenius-webhook --no-verify-jwt
 ```
 
 يجب أن تبقى دالة `ngenius-create-payment` محمية بالـ JWT الافتراضي؛ العميل المسجل أو الضيف الموثّق فقط يستطيع فتح صفحة دفع لطلبه.
+
+كذلك تبقى `ngenius-payment-status` محمية؛ تتحقق من ملكية الطلب قبل استرجاع النتيجة والفاتورة. تفعيل الواجهة يتم بمتغير عام `VITE_NGENIUS_PAYMENTS_ENABLED=true` بعد التجربة والاعتماد فقط، مع تفعيل مفتاح الخادم. لا تستخدم Live في مشروع الاختبار ولا Sandbox في سجل المبيعات الفعلي.
 
 ## إعداد Webhook في بوابة N-Genius
 

@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation, ShieldCheck, Printer
+  ArrowLeft, Banknote, CheckCircle2, CreditCard, Download, FileText, Image as ImageIcon, Landmark, Mail, MapPin, Locate, Search, Navigation, ShieldCheck
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
@@ -39,10 +39,13 @@ import {
 } from '../lib/deliveryRules';
 import ProductImage from '../components/ProductImage';
 import { isOfferProduct } from '../data/products';
-import { downloadInvoice, printInvoice, formatShortOrderReference, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
-import OrderReceiptSummary from '../components/OrderReceiptSummary';
+import { downloadInvoice, printInvoice, type InvoiceData, type InvoiceDownloadFormat } from '../lib/invoice';
+import CheckoutConfirmationDialog from '../components/CheckoutConfirmationDialog';
 import { getProductCityDeliveryRule, isProductAvailableInCity } from '../lib/cityDelivery';
 import { useProductCatalog } from '../features/catalog/ProductCatalogProvider';
+import { isNgeniusCheckoutEnabled } from '../services/nGenius';
+
+const NgeniusPaymentResult = lazy(() => import('../components/NgeniusPaymentResult'));
 
 const LEAFLET_SCRIPT_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 const LEAFLET_STYLES_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -70,7 +73,6 @@ export default function Checkout() {
   const { isConfigured, session, profile, openAccountDialog, saveProfile } = useWebAuth();
   const { selectedCity } = useProductCatalog();
   const isRTL = i18n.language === 'ar';
-  const reduceConfirmationMotion = useReducedMotion();
 
   const mapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
@@ -153,13 +155,6 @@ export default function Checkout() {
     setConfirmedInvoice(invoiceSnapshot);
     setConfirmedOrderChannel(channel);
   };
-
-  useEffect(() => {
-    if (!confirmedOrderChannel) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previousOverflow; };
-  }, [confirmedOrderChannel]);
 
   const deliveryRule = getCartDeliveryRuleState(items);
   const unavailableCityItems = items.filter((item) => !isProductAvailableInCity(item.product, formData.city));
@@ -498,6 +493,8 @@ export default function Checkout() {
         channel,
         paymentMethod,
         paymentStatus: paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid',
+        deliveryCity: formData.city,
+        floorLevel: formData.floorLevel,
       },
     );
     recordedOrderRef.current = true;
@@ -519,6 +516,10 @@ export default function Checkout() {
 
   const handleOnlinePayment = async () => {
     if (submissionInFlightRef.current || submittedOrderRef.current) return;
+    if (!isNgeniusCheckoutEnabled()) {
+      setOrderRecordNotice(isRTL ? 'الدفع الإلكتروني قيد التجهيز. اختر وسيلة دفع أخرى.' : 'Online payment is being prepared. Choose another payment method.');
+      return;
+    }
     if (!deliveryRule.canDeliver) {
       navigate('/cart');
       return;
@@ -545,8 +546,8 @@ export default function Checkout() {
     } catch (error) {
       console.error('Unable to start N-Genius payment.', error);
       setOrderRecordNotice(isRTL
-        ? 'تعذر فتح صفحة الدفع الآمن الآن. لم يتم خصم أي مبلغ؛ جرّب مرة أخرى أو اختر طريقة دفع أخرى.'
-        : 'The secure payment page could not be opened. No amount has been charged; please try again or choose another payment method.');
+        ? 'تعذر فتح صفحة الدفع الآن. تحقّق من حالة الطلب مع خدمة العملاء قبل إعادة الدفع.'
+        : 'The payment page could not be opened. Check the order status with customer support before paying again.');
       setIsRecordingOrder(false);
       submissionInFlightRef.current = false;
     }
@@ -665,6 +666,15 @@ export default function Checkout() {
       setIsRecordingOrder(false);
     }
   };
+
+  if (isAwaitingNgeniusConfirmation) {
+    const query = new URLSearchParams(window.location.search);
+    const reference = query.get('riq_ref') || query.get('ref') || '';
+    return <Suspense fallback={<main className="min-h-screen px-4 pt-36 text-center">{isRTL ? 'جارٍ التحقق من الدفع…' : 'Checking payment…'}</main>}><NgeniusPaymentResult reference={reference} isRTL={isRTL} onFinish={() => {
+      if (reference === orderReference) { clearCheckoutAttempt(); clearCart(); }
+      navigate('/', { replace: true });
+    }} /></Suspense>;
+  }
 
   if (!confirmedOrderChannel && (items.length === 0 || !deliveryRule.canDeliver || hasUnavailableCityItems)) {
     return (
@@ -1008,7 +1018,7 @@ export default function Checkout() {
                         {isRTL ? '\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u062f\u0641\u0639' : 'Payment method'}
                       </label>
                       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        {[...MANUAL_PAYMENT_METHODS, NGENIUS_ONLINE_PAYMENT_METHOD].map((option) => {
+                        {[...MANUAL_PAYMENT_METHODS, ...(isNgeniusCheckoutEnabled() ? [NGENIUS_ONLINE_PAYMENT_METHOD] : [])].map((option) => {
                           const selected = paymentMethod === option.id;
                           const Icon = paymentMethodIcons[option.id];
 
@@ -1306,78 +1316,13 @@ export default function Checkout() {
 
         </div>
       </div>
-      <AnimatePresence>
-        {confirmedOrderChannel && (
-          <motion.div
-            className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-[#071c32]/65 p-4 backdrop-blur-sm"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: reduceConfirmationMotion ? 0 : 0.2 }}
-            role="dialog" aria-modal="true" aria-labelledby="order-confirmed-title" aria-describedby="order-confirmed-description"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && invoiceDownloadFormat === null && !isPrintingInvoice) {
-                event.preventDefault();
-                finishConfirmedOrder();
-                return;
-              }
-              if (event.key !== 'Tab') return;
-              const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-              const first = buttons[0];
-              const last = buttons[buttons.length - 1];
-              if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault(); last?.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault(); first?.focus();
-              }
-            }}
-          >
-            <motion.section
-              initial={{ opacity: 0, scale: reduceConfirmationMotion ? 1 : 0.96, y: reduceConfirmationMotion ? 0 : 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: reduceConfirmationMotion ? 1 : 0.98 }}
-              transition={{ duration: reduceConfirmationMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-[1.75rem] border border-white/60 bg-white text-center shadow-[0_28px_100px_-20px_rgba(0,0,0,0.5)]"
-              dir={isRTL ? 'rtl' : 'ltr'}
-            >
-              <div className="border-b border-sky-100 bg-[#f0f9fc] px-5 pb-6 pt-7 sm:px-7">
-                <motion.div
-                  className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-emerald-200 bg-white shadow-[0_8px_24px_-14px_rgba(5,150,105,0.5)]"
-                  initial={{ scale: reduceConfirmationMotion ? 1 : 0.75, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                  transition={{ delay: reduceConfirmationMotion ? 0 : 0.12, duration: reduceConfirmationMotion ? 0 : 0.35 }}
-                  aria-hidden="true"
-                >
-                  <svg viewBox="0 0 48 48" className="h-11 w-11 fill-none text-emerald-600">
-                    <motion.path d="M11 25l9 9 18-20" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: reduceConfirmationMotion ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: reduceConfirmationMotion ? 0 : 0.28, duration: reduceConfirmationMotion ? 0 : 0.4, ease: 'easeOut' }} />
-                  </svg>
-                </motion.div>
-                <h2 id="order-confirmed-title" className="mt-5 text-[1.4rem] font-black leading-relaxed text-[#153b66] sm:text-2xl">{isRTL ? 'تم تأكيد طلبك بنجاح' : 'Your order was confirmed'}</h2>
-                <p className="mt-1 text-sm text-slate-600">{isRTL ? 'شكرًا لاختيارك متجر ريق' : 'Thank you for choosing Riq Store'}</p>
-              </div>
-              <motion.div className="px-5 py-5 sm:px-7 sm:py-6" initial={{ opacity: 0, y: reduceConfirmationMotion ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceConfirmationMotion ? 0 : 0.2, duration: reduceConfirmationMotion ? 0 : 0.3 }}>
-                <div className="rounded-2xl border border-sky-100 bg-sky-50/60 px-4 py-4">
-                  <p className="text-xs font-bold text-slate-500">{isRTL ? 'رقم طلبك' : 'Your order number'}</p>
-                  <p dir="ltr" className="mt-2 font-mono text-2xl font-black tracking-wider text-[#153b66]">#{formatShortOrderReference(orderReference)}</p>
-                  <p className="mt-2 text-xs leading-6 text-slate-600">{isRTL ? 'احتفظ بهذا الرقم لمتابعة طلبك معنا.' : 'Keep this reference to follow up with our team.'}</p>
-                </div>
-                <p id="order-confirmed-description" className="mt-4 text-sm leading-7 text-slate-600">
-                  {confirmedOrderChannel === 'whatsapp'
-                    ? (isRTL ? 'تم فتح واتساب لإرسال تفاصيل الطلب ومتابعته مع خدمة العملاء.' : 'WhatsApp has been opened to send and follow up on your order.')
-                    : (isRTL ? 'تم إرسال الطلب، وسنراجع التفاصيل ونتواصل معك عند الحاجة.' : 'Your order was sent. We will review the details and contact you if needed.')}
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3">
-                  <button type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={() => void handleInvoiceDownload('pdf')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#153b66] px-3 text-sm font-bold text-white transition hover:bg-[#0f2f53] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><FileText className="h-4 w-4 shrink-0" />{invoiceDownloadFormat === 'pdf' ? (isRTL ? 'جارٍ التجهيز…' : 'Preparing…') : (isRTL ? 'تنزيل PDF' : 'Download PDF')}</button>
-                  <button type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={() => void handleInvoiceDownload('png')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 text-sm font-bold text-[#153b66] transition hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50"><ImageIcon className="h-4 w-4 shrink-0" />{invoiceDownloadFormat === 'png' ? (isRTL ? 'جارٍ التجهيز…' : 'Preparing…') : (isRTL ? 'حفظ صورة' : 'Save image')}</button>
-                  <button type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={() => void handleInvoicePrint()} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-[#153b66] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 disabled:opacity-50 sm:col-span-1"><Printer className="h-4 w-4 shrink-0" />{isPrintingInvoice ? (isRTL ? 'جارٍ فتح الطباعة…' : 'Opening…') : (isRTL ? 'طباعة الفاتورة' : 'Print invoice')}</button>
-                </div>
-                <p aria-live="polite" className="mt-3 break-words text-xs leading-6 text-slate-600">{orderRecordNotice}</p>
-                {confirmedInvoice && <OrderReceiptSummary invoice={confirmedInvoice} isRTL={isRTL} />}
-                <div className="sticky -bottom-6 mt-4 border-t border-slate-100 bg-white pb-1 pt-3">
-                  <button autoFocus type="button" disabled={invoiceDownloadFormat !== null || isPrintingInvoice} onClick={finishConfirmedOrder} className="min-h-12 w-full rounded-xl bg-[#153b66] px-5 py-3 text-base font-black text-white transition hover:bg-[#0f2f53] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 active:scale-[0.99] disabled:opacity-50 motion-reduce:transform-none">{isRTL ? 'حسنًا، العودة للمتجر' : 'OK, back to store'}</button>
-                </div>
-              </motion.div>
-            </motion.section>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CheckoutConfirmationDialog
+        channel={confirmedOrderChannel} reference={orderReference} isRTL={isRTL}
+        invoice={confirmedInvoice} notice={orderRecordNotice}
+        downloading={invoiceDownloadFormat} printing={isPrintingInvoice}
+        onDownload={(format) => void handleInvoiceDownload(format)}
+        onPrint={() => void handleInvoicePrint()} onFinish={finishConfirmedOrder}
+      />
     </main>
   );
 }

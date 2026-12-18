@@ -54,7 +54,7 @@ export default function Navigation() {
   const brandLockupClassName = 'rounded-[1.2rem] px-1 py-1 sm:px-1.5 sm:py-1.5';
   const brandTextWrapClassName = isRTL ? 'items-end text-right' : 'items-start text-left';
   const surfaceClassName = isHeroMode
-    ? 'border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.94),rgba(239,247,253,0.86))] shadow-[0_18px_60px_-36px_rgba(8,15,30,0.62)] backdrop-blur-2xl'
+    ? 'border-white/60 bg-[linear-gradient(135deg,rgba(255,255,255,0.65),rgba(239,247,253,0.52))] shadow-[0_18px_60px_-36px_rgba(8,15,30,0.62)] backdrop-blur-2xl'
     : 'border-[#dbe7f3] bg-white/95 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.42)] backdrop-blur-2xl';
   const actionButtonClassName = isHeroMode
     ? 'border-[#d6e4f2] bg-white/92 text-[#153b66] shadow-[0_14px_34px_-24px_rgba(21,59,102,0.6)] hover:bg-white hover:text-[#0f2f53]'
@@ -212,7 +212,7 @@ export default function Navigation() {
     <>
       <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-4 sm:pt-3 lg:px-6 xl:px-10">
         <motion.nav
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -22 }}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: -22 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: prefersReducedMotion ? 0.16 : 0.48, ease: NAV_EASE }}
           className="pointer-events-auto mx-auto max-w-[86rem]"
@@ -220,7 +220,7 @@ export default function Navigation() {
           <motion.div
             layout
             transition={{ duration: prefersReducedMotion ? 0.16 : 0.42, ease: NAV_EASE }}
-            className={`relative overflow-hidden rounded-[1.45rem] border px-2.5 py-2 sm:px-3.5 sm:py-2.5 ${surfaceClassName}`}
+            className={`relative overflow-hidden rounded-[1.45rem] border px-2.5 py-2 sm:px-3.5 sm:py-2.5 lg:px-[14px] lg:py-[8px] ${surfaceClassName}`}
           >
             <div className="pointer-events-none absolute inset-0">
               <div className={`absolute inset-0 ${isHeroMode ? 'bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.82),rgba(255,255,255,0)_60%)]' : 'bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.58),rgba(255,255,255,0)_62%)]'}`} />
@@ -232,18 +232,18 @@ export default function Navigation() {
                 <motion.div
                   whileHover={prefersReducedMotion ? undefined : { scale: 1.04 }}
                   transition={{ duration: 0.28, ease: NAV_EASE }}
-                  className={`relative flex h-10 w-[3.45rem] flex-shrink-0 items-center justify-center overflow-hidden rounded-[1rem] border sm:h-[3.05rem] sm:w-[4.18rem] ${logoPanelClassName}`}
+                  className={`relative flex h-10 w-[3.45rem] flex-shrink-0 items-center justify-center overflow-hidden rounded-[1rem] border sm:h-[3.05rem] sm:w-[4.18rem] lg:h-[44px] lg:w-[60px] ${logoPanelClassName}`}
                 >
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_25%,rgba(255,255,255,0.22),rgba(255,255,255,0)_62%)]" />
                   <LogoMark tone="white" scaleClassName="scale-[1.05] sm:scale-[1.08]" />
                 </motion.div>
                 <div className={`hidden min-w-0 flex-col justify-center leading-none md:flex ${brandTextWrapClassName} ${brandTextClassName}`}>
-                  <span className="truncate text-[1rem] font-black tracking-tight xl:text-[1.06rem]">{BRAND_NAME_EN}</span>
-                  <span className={`mt-1.5 truncate text-[11px] font-semibold xl:text-xs ${brandSubTextClassName}`}>{BRAND_NAME_AR}</span>
+                  <span className="truncate text-[1rem] font-black tracking-tight lg:text-[16px]">{BRAND_NAME_EN}</span>
+                  <span className={`mt-1.5 truncate text-[11px] font-semibold lg:mt-[4px] lg:text-[10px] ${brandSubTextClassName}`}>{BRAND_NAME_AR}</span>
                 </div>
               </Link>
 
-              <div className={`hidden items-center gap-1 rounded-full border px-1.5 py-1 lg:flex ${desktopNavRailClassName}`}>
+              <div className={`hidden items-center gap-1 rounded-full border px-[4px] py-[3px] lg:flex ${desktopNavRailClassName}`}>
                 {desktopNavLinks.map((link) => {
                   const active = isActive(link.href);
                   const isContactLink = link.href === '/contact';
@@ -252,7 +252,7 @@ export default function Navigation() {
                     <Link
                       key={link.href}
                       to={link.href}
-                      className={`group relative flex items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-bold tracking-[0.01em] transition-all ${
+                      className={`group relative flex items-center gap-[5px] rounded-full px-[10px] py-[6px] text-[13px] font-bold tracking-[0.01em] transition-all ${
                         isContactLink
                           ? 'border border-[#7db5dd]/70 bg-[linear-gradient(135deg,#dff0fb,#b9dbf2)] text-[#174369] shadow-[0_12px_26px_-22px_rgba(43,100,140,0.5)] hover:border-[#6aa9d3] hover:bg-[linear-gradient(135deg,#e9f6fd,#c8e5f6)] hover:text-[#102f52]'
                           : active ? desktopLinkActiveClassName : desktopLinkInactiveClassName
@@ -313,6 +313,7 @@ export default function Navigation() {
 
                 <Link
                   to="/cart"
+                  data-cart-target="desktop"
                   className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition-all sm:h-10 sm:w-10 ${actionButtonClassName}`}
                 >
                   <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />

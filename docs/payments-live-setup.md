@@ -14,10 +14,12 @@
 
 اتبع التعليمات التفصيلية في [ngenius-live-setup-ar.md](./ngenius-live-setup-ar.md). المطلوب من حساب التاجر:
 
+قائمة التنفيذ الحالية: [ngenius-activation-checklist-ar.md](./ngenius-activation-checklist-ar.md). الدفع مقفول افتراضيًا، ولم تُجرَ عمليات بوابة فعلية حتى وصول بيانات الشركة.
+
 - Service Account API Key
 - Outlet Reference
 - تفعيل Mada وVisa وMastercard وApple Pay حسب العقد
 - إعداد Webhook مع Header سري داخل Merchant Portal
-- نشر دالتي `ngenius-create-payment` و`ngenius-webhook` في Supabase
+- نشر دوال `ngenius-create-payment` و`ngenius-payment-status` و`ngenius-webhook` في Supabase، دون أي SQL أو إعادة إنشاء قاعدة البيانات
 
 لا تضف المفتاح السري في `VITE_*` أو GitHub أو أي متغير متاح للمتصفح.

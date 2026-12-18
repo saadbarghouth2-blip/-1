@@ -66,9 +66,21 @@ export function createCityRuleDefaults(product: Product): CityDeliveryRule[] {
 }
 
 export function suggestDeliveryCity(latitude: number, longitude: number): DeliveryCity | null {
-  // Deliberately broad, approximate service areas. We never persist coordinates.
-  if (latitude > 23.8 && latitude < 26.2 && longitude > 45.1 && longitude < 48.6) return 'riyadh';
-  if (latitude > 25.4 && latitude < 27.3 && longitude > 49.2 && longitude < 51.2) return 'dammam';
-  if (latitude > 24.0 && latitude < 26.1 && longitude > 48.4 && longitude < 50.1) return 'al-ahsa';
-  return null;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  // Keep the existing approximate service areas. In their overlap, suggest the
+  // closest city rather than whichever rectangle happens to be listed first.
+  // Coordinates are used only for this calculation and are never persisted.
+  const areas = [
+    { id: 'riyadh' as const, lat: 24.7136, lng: 46.6753, inside: latitude > 23.8 && latitude < 26.2 && longitude > 45.1 && longitude < 48.6 },
+    { id: 'dammam' as const, lat: 26.4207, lng: 50.0888, inside: latitude > 25.4 && latitude < 27.3 && longitude > 49.2 && longitude < 51.2 },
+    { id: 'al-ahsa' as const, lat: 25.383, lng: 49.586, inside: latitude > 24.0 && latitude < 26.1 && longitude > 48.4 && longitude < 50.1 },
+  ];
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const distance = (area: typeof areas[number]) => {
+    const latDelta = radians(latitude - area.lat);
+    const lngDelta = radians(longitude - area.lng);
+    return Math.sin(latDelta / 2) ** 2
+      + Math.cos(radians(latitude)) * Math.cos(radians(area.lat)) * Math.sin(lngDelta / 2) ** 2;
+  };
+  return areas.filter((area) => area.inside).sort((left, right) => distance(left) - distance(right))[0]?.id ?? null;
 }

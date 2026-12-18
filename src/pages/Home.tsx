@@ -295,9 +295,8 @@ const fastDeliveryCopy = {
   },
 };
 
-function ExactFastDeliveryHero({
+export function ExactFastDeliveryHero({
   heroRef,
-  heroOpacity,
   isRTL,
 }: {
   heroRef: React.RefObject<HTMLDivElement | null>;
@@ -317,19 +316,21 @@ function ExactFastDeliveryHero({
   return (
     <motion.section
       ref={heroRef}
-      style={{ opacity: heroOpacity }}
-      className="relative isolate bg-[#eaf5fc] pt-[5.15rem] sm:pt-[6.5rem] md:pt-[7.35rem]"
+      className="relative isolate h-[100svh] min-h-[360px] w-full overflow-hidden bg-[#eaf5fc]"
       dir={isRTL ? 'rtl' : 'ltr'}
     >
-      <div className="relative w-full shadow-[0_18px_48px_-30px_rgba(15,63,123,0.42)]">
-        <picture>
+      <div className="absolute inset-0">
+        <picture className="block h-full w-full">
+          {isRTL && <source media="(min-aspect-ratio: 17/10)" width={1774} height={887} srcSet="/images/riq-fullscreen-desktop.jpg" />}
+          {isRTL && <source media="(min-aspect-ratio: 1/1)" width={1254} height={1254} srcSet="/images/riq-fullscreen-intermediate.jpg" />}
+          {isRTL && <source width={941} height={1672} srcSet="/images/riq-fullscreen-mobile.jpg" />}
           <source srcSet={imageWebpSrc} type="image/webp" />
           <img
             src={imageSrc}
             width={1637}
             height={isRTL ? 960 : 961}
             alt={alt}
-            className="block h-auto w-full"
+            className="block h-full w-full object-cover object-center"
             loading="eager"
             fetchPriority="high"
             decoding="async"
@@ -794,8 +795,8 @@ export default function Home() {
         heroOpacity={heroOpacity}
         isRTL={isRTL}
       />
-      <HomeOffersShowcase offers={homeOffers} isRTL={isRTL} onAddToCart={addToCart} hasSelectedCity={Boolean(selectedCity)} cityLabel={selectedCityLabel} />
       <DeliveryCoverage isRTL={isRTL} />
+      <div id="city-offers" className="scroll-mt-24"><HomeOffersShowcase offers={homeOffers} isRTL={isRTL} onAddToCart={addToCart} hasSelectedCity={Boolean(selectedCity)} cityLabel={selectedCityLabel} /></div>
       {false ? (
       <motion.section
         ref={heroRef}

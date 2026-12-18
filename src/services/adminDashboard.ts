@@ -162,6 +162,7 @@ async function loadLatestPaymentEvents(client: ReturnType<typeof getClient>) {
   const { data, error } = await client
     .from('payment_events')
     .select('order_id, status, created_at')
+    .eq('is_live', true)
     .order('created_at', { ascending: false });
 
   // The site remains compatible before the optional payment-events SQL is installed.

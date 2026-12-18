@@ -31,7 +31,7 @@ export default function MobileBottomNav() {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.65rem)] z-50 flex justify-center px-3 sm:px-4 md:hidden">
       <motion.nav
-        initial={prefersReducedMotion ? { opacity: 1 } : { y: 28, opacity: 0 }}
+        initial={prefersReducedMotion ? { opacity: 1 } : { y: 28, opacity: 1 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: prefersReducedMotion ? 0.16 : 0.42, ease: DOCK_EASE }}
         className="pointer-events-auto w-full max-w-md"
@@ -45,7 +45,7 @@ export default function MobileBottomNav() {
               const active = isActive(item.href);
 
               return (
-                <Link key={item.href} to={item.href} className="group relative">
+                <Link key={item.href} to={item.href} data-cart-target={item.href === '/cart' ? 'mobile' : undefined} className="group relative">
                   {active ? (
                     <motion.span
                       layoutId="bottom-nav-pill"

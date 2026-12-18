@@ -229,6 +229,8 @@ type SubmittedWebOrderMetadata = {
   channel: 'whatsapp' | 'email' | 'online';
   paymentMethod: string;
   paymentStatus: 'unpaid' | 'pending_verification';
+  deliveryCity?: string;
+  floorLevel?: string;
 };
 
 async function persistOrderRecord(
@@ -344,6 +346,8 @@ export async function persistSubmittedWebOrder(
     channel: metadata.channel,
     paymentMethod: metadata.paymentMethod,
     paymentStatus: metadata.paymentStatus,
+    ...(metadata.deliveryCity ? { deliveryCity: metadata.deliveryCity } : {}),
+    ...(metadata.floorLevel ? { floorLevel: metadata.floorLevel } : {}),
   });
 
   return persistOrderRecord(

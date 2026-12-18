@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { isOfferProduct, type Product } from '../data/products';
 import type { OfferWaterSize } from '../lib/offerSizes';
+import CartAddFeedback from '../components/CartAddFeedback';
+import { emitCartFeedback } from '../lib/cartFeedback';
 
 export interface CartItem {
   product: Product;
@@ -68,6 +70,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, { product, quantity, selectedSize: isOfferProduct(product) ? selectedSize : undefined }];
     });
+    emitCartFeedback(quantity, typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? product.name.ar : product.name.en);
   }, []);
 
   const removeFromCart = useCallback((productId: string) => {
@@ -114,6 +117,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <CartAddFeedback />
     </CartContext.Provider>
   );
 }

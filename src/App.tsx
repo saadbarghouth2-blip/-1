@@ -135,8 +135,8 @@ function PageTransition({
   return (
     <motion.div
       className="relative isolate"
-      initial={prefersReducedMotion ? { opacity: 0.01 } : {
-        opacity: 0,
+      initial={prefersReducedMotion ? { opacity: 1 } : {
+        opacity: 1,
         y: 18,
         x: lateralOffset,
         scale: 0.994,

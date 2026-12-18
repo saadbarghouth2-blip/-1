@@ -17,6 +17,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "payments:preflight": "node scripts/ngenius-preflight.mjs",
+    "payments:test": "vitest run src/lib/ngenius.test.ts src/lib/ngeniusPricing.test.ts src/services/nGenius.test.ts",
     "seo:assets": "node scripts/generate-seo-assets.mjs",
     "mobile:assets": "powershell -ExecutionPolicy Bypass -File scripts/generate-mobile-brand-assets.ps1",
     "build": "npm run seo:assets && tsc -b && vite build",

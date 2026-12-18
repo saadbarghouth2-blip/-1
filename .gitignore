@@ -11,6 +11,7 @@ mobile/android/build/
 mobile/android/app/build/
 
 .env
+.env.ngenius.local
 mobile/.env
 docs/mobile-release/apk/*.apk
 

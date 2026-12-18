@@ -10,6 +10,20 @@ body {
   position: relative;
 }
 
+/* Keep off-canvas decorations and injected UI from widening the RTL document.
+   Only the page's horizontal axis is clipped; tables retain their own scrolling. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@supports (overflow-x: clip) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
 /* Hide scrollbar but keep functionality */
 .hide-scrollbar {
   -ms-overflow-style: none;

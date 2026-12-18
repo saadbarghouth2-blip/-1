@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -125,6 +126,8 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
   const [selectedCity, setSelectedCityState] = useState<DeliveryCity | null>(null);
   const [isCityPreferenceReady, setCityPreferenceReady] = useState(false);
   const [cityLocationStatus, setCityLocationStatus] = useState<'checking' | 'matched' | 'unavailable'>('checking');
+  const citySelectionVersion = useRef(0);
+  const locationRequestVersion = useRef(0);
 
   useEffect(() => {
     const savedCity = window.localStorage.getItem(CITY_PREFERENCE_KEY) as DeliveryCity | null;
@@ -137,16 +140,22 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setSelectedCity = useCallback((city: DeliveryCity) => {
+    citySelectionVersion.current += 1;
     setSelectedCityState(city);
+    setCityLocationStatus('unavailable');
     window.localStorage.setItem(CITY_PREFERENCE_KEY, city);
   }, []);
 
   const clearSelectedCity = useCallback(() => {
+    citySelectionVersion.current += 1;
     setSelectedCityState(null);
+    setCityLocationStatus('unavailable');
     window.localStorage.removeItem(CITY_PREFERENCE_KEY);
   }, []);
 
   const suggestCityFromDevice = useCallback(() => new Promise<DeliveryCity | null>((resolve, reject) => {
+    const requestVersion = ++locationRequestVersion.current;
+    const selectionVersion = citySelectionVersion.current;
     if (!navigator.geolocation) {
       setCityLocationStatus('unavailable');
       resolve(null);
@@ -155,6 +164,14 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
     setCityLocationStatus('checking');
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        // A later request or a deliberate city choice takes precedence over
+        // this asynchronous result, including after clearing the selection.
+        if (requestVersion !== locationRequestVersion.current) { resolve(null); return; }
+        if (selectionVersion !== citySelectionVersion.current) {
+          setCityLocationStatus('unavailable');
+          resolve(null);
+          return;
+        }
         const city = suggestDeliveryCity(position.coords.latitude, position.coords.longitude);
         if (city) {
           setSelectedCity(city);
@@ -165,7 +182,7 @@ export function ProductCatalogProvider({ children }: { children: ReactNode }) {
         resolve(city);
       },
       (error) => {
-        setCityLocationStatus('unavailable');
+        if (requestVersion === locationRequestVersion.current) setCityLocationStatus('unavailable');
         reject(error);
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
