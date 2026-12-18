@@ -45,12 +45,12 @@ export default function CatalogProductCard({
 
   return (
     <motion.article
-      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 34, scale: 0.96 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-45px' }}
-      transition={{ duration: prefersReducedMotion ? 0.2 : 0.5, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={prefersReducedMotion ? undefined : { y: -8, scale: 1.012 }}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.988 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={prefersReducedMotion ? undefined : { y: -3, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
+      whileTap={undefined}
       className={cn(
         'group relative flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-slate-200 bg-white/92 p-2 shadow-[0_18px_40px_-34px_rgba(15,23,42,0.26)] transition-shadow duration-300 hover:shadow-[0_28px_64px_-32px_rgba(21,59,102,0.42)] min-[430px]:rounded-[1.55rem] min-[430px]:p-3 sm:rounded-[1.75rem] sm:p-4',
         className,
@@ -74,7 +74,7 @@ export default function CatalogProductCard({
           isRTL={isRTL}
           size="card"
           className="aspect-square"
-          imageClassName="group-hover:scale-[1.03]"
+          imageClassName={prefersReducedMotion ? '' : 'motion-safe:group-hover:scale-[1.02]'}
         />
       </Link>
 

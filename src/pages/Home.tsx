@@ -598,10 +598,10 @@ function HomeOffersShowcase({
       <div className="pointer-events-none absolute inset-0 hidden bg-[radial-gradient(circle_at_8%_20%,rgba(56,189,248,0.2),transparent_34%),radial-gradient(circle_at_92%_82%,rgba(14,165,233,0.14),transparent_32%)] md:block" />
       <div className="relative w-full px-3 sm:px-6 lg:px-12 xl:px-20">
         <motion.div
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 26 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-70px' }}
-          transition={{ duration: prefersReducedMotion ? 0.2 : 0.65, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
           className="mb-4 flex items-end justify-between gap-3 md:mb-7 md:flex-row md:gap-5"
         >
           <div>
@@ -635,29 +635,20 @@ function HomeOffersShowcase({
             return (
               <motion.article
                 key={product.id}
-                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 52, scale: 0.94, rotateX: 9 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-55px' }}
-                transition={{ delay: prefersReducedMotion ? 0 : index * 0.09, duration: prefersReducedMotion ? 0.2 : 0.64, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={prefersReducedMotion ? undefined : { y: -10, scale: 1.018, rotateY: index % 2 === 0 ? 1.2 : -1.2 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                transition={{ delay: prefersReducedMotion ? 0 : Math.min(index * 0.045, 0.18), duration: prefersReducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={prefersReducedMotion ? undefined : { y: -4, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
                 className="group relative overflow-hidden rounded-[0.9rem] border border-slate-200 bg-white p-1.5 text-slate-900 shadow-[0_14px_35px_-28px_rgba(15,23,42,0.38)] transition-shadow duration-300 hover:shadow-[0_28px_70px_-34px_rgba(14,116,144,0.58)] md:rounded-[1.5rem] md:border-white/10 md:p-3 md:shadow-[0_24px_60px_-35px_rgba(56,189,248,0.65)]"
-                style={{ transformPerspective: 1100 }}
               >
-                <motion.div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 z-20 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-white/55 to-transparent opacity-0 group-hover:opacity-100"
-                  initial={{ left: '-45%' }}
-                  whileHover={{ left: '125%' }}
-                  transition={{ duration: 0.75, ease: 'easeOut' }}
-                />
                 <Link to={`/product/${product.id}`} className="block">
                   <ProductImage
                     product={product}
                     isRTL={isRTL}
                     size="card"
                     className="aspect-square rounded-[0.65rem] md:rounded-[1.1rem]"
-                    imageClassName="group-hover:scale-[1.035]"
+                    imageClassName={prefersReducedMotion ? '' : 'motion-safe:group-hover:scale-[1.02]'}
                   />
                 </Link>
                 <div className="px-1.5 pb-1.5 pt-2.5 md:px-2 md:pt-3">
@@ -692,7 +683,7 @@ function HomeOffersShowcase({
                   <button
                     type="button"
                     onClick={() => onAddToCart(product)}
-                    className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#087da1] bg-white px-2 py-2 text-[0.7rem] font-black text-[#08708f] transition duration-300 hover:-translate-y-0.5 hover:bg-[#075985] hover:text-white active:scale-[0.97] md:mt-3 md:rounded-full md:border-cyan-100 md:bg-cyan-50 md:text-xs md:text-[#075985]"
+                    className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#087da1] bg-white px-2 py-2 text-[0.7rem] font-black text-[#08708f] transition duration-300 hover:-translate-y-0.5 hover:bg-[#075985] hover:text-white motion-safe:active:scale-[0.99] md:mt-3 md:rounded-full md:border-cyan-100 md:bg-cyan-50 md:text-xs md:text-[#075985]"
                   >
                     <ShoppingCart className="h-3.5 w-3.5" />
                     <span>{isRTL ? 'إضافة للسلة' : 'Add to cart'}</span>
@@ -1046,7 +1037,7 @@ export default function Home() {
       ) : null}
 
       <motion.section
-        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 38 }}
+        initial={false}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-90px' }}
         transition={{ duration: prefersReducedMotion ? 0.2 : 0.7, ease: [0.22, 1, 0.36, 1] }}
@@ -1082,12 +1073,12 @@ export default function Home() {
             {quickDestinations.map((item, index) => (
               <motion.div
                 key={item.href}
-                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 34, x: index % 2 === 0 ? -18 : 18, scale: 0.97 }}
-                whileInView={{ opacity: 1, y: 0, x: 0, scale: 1 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-45px' }}
-                transition={{ delay: prefersReducedMotion ? 0 : index * 0.065, duration: prefersReducedMotion ? 0.2 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={prefersReducedMotion ? undefined : { y: index === 0 ? -8 : -5, scale: 1.012 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                transition={{ delay: prefersReducedMotion ? 0 : Math.min(index * 0.045, 0.18), duration: prefersReducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={prefersReducedMotion ? undefined : { y: -4 }}
+                whileTap={undefined}
                 className={index === 0 ? 'lg:row-span-3' : ''}
               >
                 <Link
@@ -1138,7 +1129,7 @@ export default function Home() {
       </motion.section>
 
       <motion.section
-        initial={{ opacity: 0 }}
+        initial={false}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true, margin: '-70px' }}
         transition={{ duration: 0.55 }}
@@ -1154,17 +1145,17 @@ export default function Home() {
             ].map((feature, index) => (
               <motion.div
                 key={index}
-                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 28, scale: 0.93 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-35px' }}
-                transition={{ delay: prefersReducedMotion ? 0 : index * 0.1, duration: prefersReducedMotion ? 0.2 : 0.5, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={prefersReducedMotion ? undefined : { y: -6, scale: 1.025 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                transition={{ delay: prefersReducedMotion ? 0 : Math.min(index * 0.045, 0.18), duration: prefersReducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={prefersReducedMotion ? undefined : { y: -3 }}
+                whileTap={undefined}
                 className="group flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-sky-50/80"
               >
                 <motion.div
                   className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#153b66] to-[#2b648c] text-white shadow-[0_12px_28px_-16px_rgba(21,59,102,0.8)] sm:h-12 sm:w-12"
-                  whileHover={prefersReducedMotion ? undefined : { rotate: [0, -7, 7, 0], scale: 1.1 }}
+                  whileHover={undefined}
                   transition={{ duration: 0.45 }}
                 >
                   <feature.icon className="h-4 w-4 sm:h-6 sm:w-6" />
@@ -1183,17 +1174,10 @@ export default function Home() {
         <StatsTicker key="stats" isRTL={isRTL} />,
         <ParallaxShowcase key="parallax" isRTL={isRTL} />,
         <TestimonialsCarousel key="testimonials" isRTL={isRTL} />,
-      ].map((section, index) => (
+      ].map((section) => (
         <motion.div
           key={section.key}
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 34, scale: 0.992 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, amount: 0.08, margin: '-45px' }}
-          transition={{
-            duration: prefersReducedMotion ? 0.2 : 0.68,
-            delay: prefersReducedMotion ? 0 : Math.min(index * 0.04, 0.12),
-            ease: [0.22, 1, 0.36, 1],
-          }}
+          initial={false}
         >
           <DeferredHomeSection>
             <Suspense fallback={<HomeSectionFallback />}>{section}</Suspense>
