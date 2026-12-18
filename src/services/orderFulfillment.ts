@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase';
+import { announceFulfillmentRevision } from '../lib/fulfillmentRevision';
 import { isCurrentUserProductAdmin } from './productAdmin';
 import { classifyOrderMarket } from '../lib/orderMarketEligibility';
 
@@ -27,6 +28,7 @@ export async function recordOrderFulfillment(email: string | null | undefined, o
   if (!await isCurrentUserProductAdmin(email)) throw new Error('هذا الحساب غير مخول بتغيير تنفيذ الطلب.');
   const { error } = await getSupabaseClient().from('order_fulfillment').upsert({ order_id: orderId, status }, { onConflict: 'order_id' });
   if (error) throw error;
+  announceFulfillmentRevision();
 }
 export type FulfillmentBatchPlan={kind:'deliver_saudi'|'archive_egypt';rows:Array<{orderId:string;previous:FulfillmentStatus}>};
 export async function prepareFulfillmentBatch(email:string|null|undefined,kind:FulfillmentBatchPlan['kind']):Promise<FulfillmentBatchPlan>{
@@ -48,5 +50,6 @@ export async function recordFulfillmentBatch(email:string|null|undefined,plan:Fu
   const {error}=await client.from('order_fulfillment').upsert(rows,{onConflict:'order_id',ignoreDuplicates:plan.kind==='deliver_saudi'});if(error)throw error;
   if(plan.kind==='deliver_saudi'){const {error:updateError}=await client.from('order_fulfillment').update({status:'delivered'}).in('order_id',rows.map(row=>row.order_id)).neq('status','cancelled');if(updateError)throw updateError;}
   const verified=await loadOrderFulfillment();
+  announceFulfillmentRevision();
   return rows.filter(row=>verified.statuses.get(row.order_id)===row.status).length;
 }

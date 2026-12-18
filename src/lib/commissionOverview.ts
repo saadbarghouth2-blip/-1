@@ -15,5 +15,6 @@ export function commissionOverview(result:Result,fresh:boolean){
   const knownMargin=available&&completed.length>0?Math.round(grossCents/1.15)/100:null;
   const state=!available?'unavailable':!result.rows.length?'empty':missingOrders?'partial':'ready';
   const headline=state==='empty'?0:state==='ready'?result.commission:state==='partial'?knownCommission:null;
-  return {state,headline,knownCommission,knownMargin,completedOrders:completed.length,missingOrders,totalOrders:result.rows.length} as const;
+  const basis=state==='empty'?0:state==='ready'?result.margin:state==='partial'?knownMargin:null;
+  return {state,headline,basis,knownCommission,knownMargin,completedOrders:completed.length,missingOrders,totalOrders:result.rows.length} as const;
 }

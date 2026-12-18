@@ -1,0 +1,8 @@
+import { afterEach,describe,it,expect,vi } from 'vitest';
+import { createDashboardRefreshQueue } from './dashboardRefreshQueue';
+afterEach(()=>vi.useRealTimers());
+describe('authorized dashboard refresh scheduling',()=>{
+ it('coalesces bursts and queues one later refresh rather than overlapping reads',async()=>{vi.useFakeTimers();let finish=()=>{};const load=vi.fn(()=>new Promise<void>(resolve=>{finish=resolve;}));const queue=createDashboardRefreshQueue(load,()=>true);queue.request();queue.request();queue.request();await vi.advanceTimersByTimeAsync(200);expect(load).toHaveBeenCalledTimes(1);queue.request();queue.request();await vi.advanceTimersByTimeAsync(200);expect(load).toHaveBeenCalledTimes(1);finish();await vi.advanceTimersByTimeAsync(200);expect(load).toHaveBeenCalledTimes(2);queue.dispose();finish();await vi.advanceTimersByTimeAsync(1000);expect(load).toHaveBeenCalledTimes(2);});
+ it('does not read hidden pages and cancels delayed work on disposal',async()=>{vi.useFakeTimers();let visible=false;const load=vi.fn(async()=>{});const queue=createDashboardRefreshQueue(load,()=>visible);queue.request();await vi.advanceTimersByTimeAsync(1000);expect(load).not.toHaveBeenCalled();visible=true;queue.request();queue.dispose();await vi.advanceTimersByTimeAsync(1000);expect(load).not.toHaveBeenCalled();});
+ it('allows a subsequent retry after a failed read',async()=>{vi.useFakeTimers();const load=vi.fn(async()=>{throw new Error('offline');});const queue=createDashboardRefreshQueue(load,()=>true);queue.request();await vi.advanceTimersByTimeAsync(200);queue.request();await vi.advanceTimersByTimeAsync(200);expect(load).toHaveBeenCalledTimes(2);queue.dispose();});
+});

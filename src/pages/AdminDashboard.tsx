@@ -25,6 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import AdminLedger from '../components/admin/AdminLedger';
+import { useAdminOrderUpdates } from '../hooks/useAdminOrderUpdates';
+import { dashboardReadFailure } from '../lib/dashboardReadFailure';
 import { fulfillmentLabels, prepareFulfillmentBatch, recordFulfillmentBatch, recordOrderFulfillment, type FulfillmentBatchPlan, type FulfillmentStatus } from '../services/orderFulfillment';
 import { classifyOrderMarket, isSaudiAnalyticsOrder, orderExclusionLabel } from '../lib/orderMarketEligibility';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
@@ -127,6 +129,11 @@ export default function AdminDashboard() {
   const [loginStep, setLoginStep] = useState<'email' | 'otp'>('email');
   const [dashboard, setDashboard] = useState<AdminSalesDashboard | null>(null);
   const [dashboardOwner, setDashboardOwner] = useState<string | null>(null);
+  const [dashboardFresh,setDashboardFresh]=useState(false);
+  const visibleOwnerRef=useRef<string|null>(null);
+  visibleOwnerRef.current=dashboardOwner;
+  const loadingOwnerRef=useRef<string|null>(null);
+  const refreshQueuedRef=useRef(false);
   const dashboardRequest = useRef(0);
   const accountRef = useRef<string | null>(null);
   accountRef.current = session?.email?.trim().toLowerCase() ?? null;
@@ -162,27 +169,43 @@ export default function AdminDashboard() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const loadDashboard = useCallback(async () => {
-    const requestId = ++dashboardRequest.current;
+  const loadDashboard = useCallback(async function readDashboard(background=false) {
     const owner = session?.email?.trim().toLowerCase() ?? null;
-    setDashboard(null);setDashboardOwner(null);
+    if(!owner)return;
+    if(loadingOwnerRef.current===owner){refreshQueuedRef.current=true;return;}
+    loadingOwnerRef.current=owner;
+    const requestId = ++dashboardRequest.current;
+    if(visibleOwnerRef.current!==owner){setDashboard(null);setDashboardOwner(null);setDashboardFresh(false);}
     setIsBusy(true);
     setError('');
+    const staleTimer=setTimeout(()=>{if(requestId===dashboardRequest.current&&owner===accountRef.current){setDashboardFresh(false);setError('تحديث الطلبات استغرق وقتًا أطول. الأرقام متوقفة لحين اكتمال التحديث.');}},12000);
     try {
       const nextDashboard = await loadAdminSalesDashboard(session?.email);
       if (requestId !== dashboardRequest.current || owner !== accountRef.current) return;
-      setDashboard(nextDashboard);setDashboardOwner(owner);
+      setDashboard(nextDashboard);setDashboardOwner(owner);setDashboardFresh(true);setError('');
     } catch (nextError) {
-      if (requestId === dashboardRequest.current && owner === accountRef.current) setError(nextError instanceof Error ? nextError.message : 'تعذر تحميل لوحة المبيعات.');
+      if (requestId === dashboardRequest.current && owner === accountRef.current) {
+        const failure=dashboardReadFailure(nextError);
+        setError(failure.message);setDashboardFresh(false);
+        if(!background||failure.accessDenied){setDashboard(null);setDashboardOwner(null);}
+      }
     } finally {
-      if (requestId === dashboardRequest.current) setIsBusy(false);
+      clearTimeout(staleTimer);
+      if (requestId === dashboardRequest.current) {
+        loadingOwnerRef.current=null;setIsBusy(false);
+        if(refreshQueuedRef.current&&owner===accountRef.current){refreshQueuedRef.current=false;void readDashboard(true);}
+      }
     }
   }, [session?.email]);
 
   useEffect(() => {
     if (authReady && session?.email) void loadDashboard();
-    else { dashboardRequest.current += 1;setDashboard(null);setDashboardOwner(null); }
+    else { dashboardRequest.current += 1;loadingOwnerRef.current=null;refreshQueuedRef.current=false;setDashboard(null);setDashboardOwner(null);setDashboardFresh(false); }
   }, [authReady, loadDashboard, session?.email]);
+
+  useEffect(()=>()=>{dashboardRequest.current+=1;loadingOwnerRef.current=null;refreshQueuedRef.current=false;},[]);
+  const refreshCommissionOrders=useCallback(()=>loadDashboard(true),[loadDashboard]);
+  useAdminOrderUpdates(authReady&&activeView==='commission'&&!!dashboardOwner&&dashboardOwner===accountRef.current,refreshCommissionOrders);
 
   const orders = useMemo(() => dashboard?.orders ?? dashboard?.recentOrders ?? [], [dashboard]);
   const items = useMemo(() => dashboard?.items ?? [], [dashboard]);
@@ -542,7 +565,7 @@ export default function AdminDashboard() {
           </div>
         </section>}
 
-        {activeView === 'commission' && dashboard && dashboardOwner === accountRef.current && <Suspense fallback={<p className="p-6 text-sm text-slate-500">جاري تجهيز دراسة الأرباح…</p>}><AdminCommission key={session?.email} orders={analyticsOrders} items={analyticsItems} accountScope={`${new URL(import.meta.env.VITE_SUPABASE_URL || window.location.origin).hostname}:${session?.email?.toLowerCase() ?? 'unknown'}`} /></Suspense>}
+        {activeView === 'commission' && dashboard && dashboardOwner === accountRef.current && <Suspense fallback={<p className="p-6 text-sm text-slate-500">جاري تجهيز دراسة الأرباح…</p>}><AdminCommission key={session?.email} orders={analyticsOrders} items={analyticsItems} ordersFresh={dashboardFresh} onOrdersRefresh={()=>void loadDashboard(true)} accountScope={`${new URL(import.meta.env.VITE_SUPABASE_URL || window.location.origin).hostname}:${session?.email?.toLowerCase() ?? 'unknown'}`} /></Suspense>}
         {(activeView === 'overview' || activeView === 'orders') && <section className="mt-5 space-y-3" aria-label="تنفيذ الطلبات والتسليم">
           <p className="rounded-xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">التقارير تشمل الطلبات السعودية غير الملغاة فقط. خارج السوق: {orders.filter(order=>classifyOrderMarket(order)==='egypt').length} · الدولة تحتاج مراجعة: {orders.filter(order=>classifyOrderMarket(order)==='review').length}. تبقى السجلات في إدارة الطلبات للمراجعة دون حذف.</p>
           <div className="flex flex-wrap gap-2"><button type="button" disabled={!dashboard?.fulfillmentConfigured||batchBusy} onClick={()=>void prepareBatch('deliver_saudi')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">مراجعة اعتماد الطلبات السعودية الحالية كمستلمة</button></div>
