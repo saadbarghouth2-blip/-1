@@ -9,7 +9,8 @@ import { useCart } from '../context/CartContext';
 import { useWebAuth } from '../features/auth/WebAuthProvider';
 import { saveWebCheckoutDraft } from '../lib/webCheckoutDraft';
 import { clearCheckoutAttempt, getCheckoutAttempt, saveCheckoutAttempt } from '../lib/checkoutAttempt';
-import { loadExternalScript, loadExternalStylesheet } from '../lib/externalAssets';
+import { loadLeaflet } from '../lib/leafletLoader';
+import { isValidDeliveryPoint, restoreDeliveryPoint } from '../lib/checkoutLocation';
 import {
   BANK_TRANSFER_DETAILS,
   MANUAL_PAYMENT_METHODS,
@@ -47,8 +48,6 @@ import { isNgeniusCheckoutEnabled } from '../services/nGenius';
 
 const NgeniusPaymentResult = lazy(() => import('../components/NgeniusPaymentResult'));
 
-const LEAFLET_SCRIPT_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-const LEAFLET_STYLES_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 
 type CheckoutFormData = {
   name: string;
@@ -78,18 +77,28 @@ export default function Checkout() {
   const markerRef = useRef<any>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const reverseGeocodeRequestRef = useRef(0);
+  const leafletRef = useRef<typeof import('leaflet') | null>(null);
+  const addressRevisionRef = useRef(0);
+  const locatingRequestRef = useRef(0);
 
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState<CheckoutFormData>(() => {
-    const saved = localStorage.getItem('reeq_checkout_data');
-    const savedData = saved ? JSON.parse(saved) : null;
+    let savedData: Partial<CheckoutFormData> | null = null;
+    try {
+      const saved = localStorage.getItem('reeq_checkout_data');
+      const parsed = saved ? JSON.parse(saved) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) savedData = parsed;
+    } catch { /* Storage must not prevent checkout. */ }
 
     return savedData ? {
       ...savedData,
-      email: savedData.email ?? '',
-      city: DELIVERY_CITY_OPTIONS.some((city) => city.id === savedData.city) ? savedData.city : (selectedCity ?? 'riyadh'),
+      email: typeof savedData.email === 'string' ? savedData.email : '',
+      city: DELIVERY_CITY_OPTIONS.some((city) => city.id === savedData.city) ? savedData.city! : (selectedCity ?? 'riyadh'),
       floorLevel: savedData.floorLevel ?? 'ground',
-      locationConfirmed: savedData.locationConfirmed === true,
+      name: typeof savedData.name === 'string' ? savedData.name : '',
+      phone: typeof savedData.phone === 'string' ? savedData.phone : '',
+      address: typeof savedData.address === 'string' ? savedData.address : '',
+      ...restoreDeliveryPoint(savedData),
     } : {
       name: '',
       phone: '',
@@ -105,7 +114,7 @@ export default function Checkout() {
 
   // Persist form data to localStorage
   useEffect(() => {
-    localStorage.setItem('reeq_checkout_data', JSON.stringify(formData));
+    try { localStorage.setItem('reeq_checkout_data', JSON.stringify(formData)); } catch { /* Storage may be disabled. */ }
   }, [formData]);
 
   // Keep checkout aligned with the city selected while browsing the catalog.
@@ -115,7 +124,12 @@ export default function Checkout() {
     setFormData((current) => current.city === selectedCity ? current : { ...current, city: selectedCity });
   }, [selectedCity]);
 
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useState(true);
+  const [mapAttempt, setMapAttempt] = useState(0);
+  const [mapTileNotice, setMapTileNotice] = useState('');
+  const [locationNotice, setLocationNotice] = useState('');
+  const [allowManualAddress, setAllowManualAddress] = useState(false);
+  const confirmedLocation = formData.locationConfirmed && isValidDeliveryPoint(formData.lat, formData.lng);
   const [isLocating, setIsLocating] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [isLeafletReady, setIsLeafletReady] = useState(false);
@@ -179,6 +193,7 @@ export default function Checkout() {
     formData.name.trim()
       && formData.phone.trim()
       && formData.address.trim()
+      && (confirmedLocation || allowManualAddress)
       && DELIVERY_CITY_OPTIONS.some((city) => city.id === formData.city)
       && !hasUnavailableCityItems
       && hasValidOptionalEmail
@@ -216,166 +231,167 @@ export default function Checkout() {
       lat: current.address ? current.lat : (profile.defaultLat ?? current.lat),
       lng: current.address ? current.lng : (profile.defaultLng ?? current.lng),
       locationConfirmed: current.locationConfirmed || Boolean(
-        !current.address && Number.isFinite(profile.defaultLat) && Number.isFinite(profile.defaultLng)
+        !current.address && isValidDeliveryPoint(profile.defaultLat, profile.defaultLng)
       ),
     }));
   }, [profile, session?.email]);
 
   useEffect(() => {
-    if (!showMap) {
-      return;
-    }
-
-    let isCancelled = false;
+    if (!showMap || step !== 1) return;
+    let cancelled = false;
     setMapLoadError('');
+    setIsLeafletReady(false);
+    const timer = window.setTimeout(() => {
+      if (!cancelled) setMapLoadError(isRTL ? 'تحميل الخريطة اتأخر. أعد المحاولة أو استخدم موقعي الحالي.' : 'Map loading timed out. Retry or use Current Location.');
+    }, 12000);
+    void loadLeaflet().then((api) => {
+      if (cancelled) return;
+      window.clearTimeout(timer);
+      leafletRef.current = api;
+      setMapLoadError('');
+      setIsLeafletReady(true);
+    }).catch(() => {
+      if (!cancelled) setMapLoadError(isRTL ? 'تعذر تحميل الخريطة. أعد المحاولة أو استخدم موقعي الحالي.' : 'Map unavailable. Retry or use Current Location.');
+    });
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [showMap, step, mapAttempt, isRTL]);
 
-    Promise.all([
-      loadExternalStylesheet(LEAFLET_STYLES_URL),
-      loadExternalScript(LEAFLET_SCRIPT_URL),
-    ])
-      .then(() => {
-        if (!isCancelled) {
-          setIsLeafletReady(true);
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) {
-          setMapLoadError(
-            isRTL
-              ? 'تعذر تحميل الخريطة الآن. يمكنك كتابة العنوان يدويًا والمتابعة.'
-              : 'Unable to load the map right now. You can enter the address manually and continue.'
-          );
-        }
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [isRTL, showMap]);
-
-  // Leaflet Map Initialization & Rendering Fix
   useEffect(() => {
-    if (showMap && isLeafletReady && mapContainerRef.current && !mapRef.current) {
-      const L = (window as any).L;
-      if (!L) return;
-
-      mapRef.current = L.map(mapContainerRef.current).setView([formData.lat, formData.lng], 12);
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(mapRef.current);
-
+    const L = leafletRef.current;
+    const container = mapContainerRef.current;
+    if (!showMap || step !== 1 || !isLeafletReady || !container || !L) return;
+    let map: import('leaflet').Map | null = null;
+    let observer: ResizeObserver | undefined;
+    let tileTimer: number | undefined;
+    let resizeTimer: number | undefined;
+    try {
+      setMapTileNotice('');
+      map = L.map(container, { zoomAnimation: false, markerZoomAnimation: false }).setView([formData.lat, formData.lng], 12);
+      const currentMap = map;
+      mapRef.current = map;
+      let tileLoaded = false;
+      let fallbackUsed = false;
+      const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap contributors',
+      });
+      tiles.on('tileload', () => { tileLoaded = true; setMapTileNotice(''); });
+      tiles.on('tileerror', () => {
+        if (fallbackUsed) return;
+        fallbackUsed = true;
+        tiles.setUrl('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png');
+        currentMap.attributionControl.addAttribution('&copy; CARTO');
+      });
+      tiles.addTo(map);
+      tileTimer = window.setTimeout(() => {
+        if (!tileLoaded && mapRef.current === currentMap) setMapTileNotice(isRTL ? 'خلفية الخريطة مش متاحة. استخدم موقعي الحالي أو أعد المحاولة.' : 'Map tiles unavailable. Use Current Location or retry.');
+      }, 10000);
       const icon = L.divIcon({
         className: 'riq-location-marker',
-        html: '<span aria-hidden="true" style="display:grid;place-items:center;width:42px;height:42px;border-radius:50% 50% 50% 0;background:#153b66;border:4px solid #fff;box-shadow:0 8px 20px rgba(15,59,102,.32);transform:rotate(-45deg)"><span style="display:block;width:11px;height:11px;border-radius:999px;background:#60c7e8;box-shadow:0 0 0 4px rgba(96,199,232,.22)"></span></span>',
-        iconSize: [42, 42],
-        iconAnchor: [21, 39],
+        html: '<span aria-hidden="true" style="display:grid;place-items:center;width:42px;height:42px;border-radius:50% 50% 50% 0;background:#153b66;border:4px solid white;box-shadow:0 8px 20px #153b6650;transform:rotate(-45deg)"><span style="width:11px;height:11px;border-radius:50%;background:#60c7e8"></span></span>',
+        iconSize: [42, 42], iconAnchor: [21, 39],
       });
-
-      markerRef.current = L.marker([formData.lat, formData.lng], {
-        draggable: true,
-        icon: icon
-      }).addTo(mapRef.current);
-
-      markerRef.current.on('dragend', async () => {
-        const position = markerRef.current.getLatLng();
-        updateLocationData(position.lat, position.lng);
+      const marker = L.marker([formData.lat, formData.lng], { draggable: true, icon }).addTo(map);
+      markerRef.current = marker;
+      marker.on('dragend', () => {
+        const point = marker.getLatLng();
+        setLocationAccuracy(null); setLocationNotice('');
+        void updateLocationData(point.lat, point.lng);
       });
-
-      mapRef.current.on('click', (e: any) => {
-        const { lat, lng } = e.latlng;
-        markerRef.current.setLatLng([lat, lng]);
-        updateLocationData(lat, lng);
+      map.on('click', (event: import('leaflet').LeafletMouseEvent) => {
+        marker.setLatLng(event.latlng);
+        setLocationAccuracy(null); setLocationNotice('');
+        void updateLocationData(event.latlng.lat, event.latlng.lng);
       });
-
-      setTimeout(() => {
-        if (mapRef.current) mapRef.current.invalidateSize();
-      }, 300);
-    }
-
-    return () => {
-      if (!showMap && mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-        markerRef.current = null;
+      resizeTimer = window.setTimeout(() => currentMap.invalidateSize(), 350);
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => currentMap.invalidateSize());
+        observer.observe(container);
       }
+    } catch {
+      setMapLoadError(isRTL ? 'تعذر فتح الخريطة. أعد المحاولة.' : 'Unable to open the map. Please retry.');
+    }
+    return () => {
+      observer?.disconnect(); window.clearTimeout(tileTimer); window.clearTimeout(resizeTimer);
+      map?.stop();
+      map?.remove();
+      if (mapRef.current === map) { mapRef.current = null; markerRef.current = null; }
     };
-  }, [formData.lat, formData.lng, isLeafletReady, showMap]);
+    // Coordinates are synchronized separately, without recreating the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showMap, step, isLeafletReady, mapAttempt, isRTL]);
 
   useEffect(() => {
-    if (!showMap || !mapRef.current) {
-      return;
+    if (mapRef.current && markerRef.current) {
+      markerRef.current.setLatLng([formData.lat, formData.lng]);
+      mapRef.current.setView([formData.lat, formData.lng], mapRef.current.getZoom());
     }
+  }, [formData.lat, formData.lng]);
 
-    const timer = window.setTimeout(() => {
-      if (mapRef.current) {
-        mapRef.current.invalidateSize();
-      }
-    }, 100);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [showMap]);
+  useEffect(() => () => {
+    reverseGeocodeRequestRef.current += 1;
+    locatingRequestRef.current += 1;
+  }, []);
 
   const updateLocationData = async (lat: number, lng: number) => {
-    const requestId = reverseGeocodeRequestRef.current + 1;
-    reverseGeocodeRequestRef.current = requestId;
+    if (!isValidDeliveryPoint(lat, lng)) return;
+    locatingRequestRef.current += 1;
+    setIsLocating(false);
+    const requestId = ++reverseGeocodeRequestRef.current;
+    const addressRevision = addressRevisionRef.current;
     setFormData((prev) => ({ ...prev, lat, lng, locationConfirmed: true }));
-    
-    // Reverse Geocoding (Free Nominatim API)
+    setAllowManualAddress(false);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 7000);
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${isRTL ? 'ar' : 'en'}`);
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${isRTL ? 'ar' : 'en'}`, { signal: controller.signal });
       if (!response.ok) return;
       const data = await response.json();
-      if (requestId === reverseGeocodeRequestRef.current && data.display_name) {
+      if (requestId === reverseGeocodeRequestRef.current && addressRevision === addressRevisionRef.current && typeof data.display_name === 'string') {
         setFormData((prev) => ({ ...prev, address: data.display_name }));
       }
-    } catch (error) {
-      console.error("Reverse geocoding error:", error);
-    }
+    } catch { /* Keep the confirmed pin even if address lookup is unavailable. */ }
+    finally { window.clearTimeout(timer); }
   };
 
   const getUserLocation = () => {
-    setIsLocating(true);
-    if (!navigator.geolocation) {
-      setIsLocating(false);
-      setShowMap(true);
-      alert(isRTL ? 'هذا الجهاز لا يدعم تحديد الموقع. اختر موقعك من الخريطة.' : 'Location is not supported on this device. Choose your location on the map.');
+    if (isLocating) return;
+    setShowMap(true);
+    setLocationNotice('');
+    if (!navigator.geolocation || !window.isSecureContext) {
+      setLocationNotice(isRTL ? 'تحديد الموقع مش متاح هنا. حدّد نقطة التوصيل على الخريطة.' : 'Location unavailable. Choose the delivery point on the map.');
       return;
     }
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude, accuracy } = position.coords;
-          setLocationAccuracy(Math.round(accuracy));
-          if (accuracy > MAX_ACCEPTABLE_LOCATION_ACCURACY_METERS) {
-            setIsLocating(false);
-            setShowMap(true);
-            alert(isRTL
-              ? `دقة الموقع الحالية ضعيفة (حوالي ${Math.round(accuracy)} متر). حرّك العلامة على الخريطة للمكان الصحيح.`
-              : `Current location accuracy is low (about ${Math.round(accuracy)}m). Move the marker to the exact place.`);
-            return;
-          }
-          
-          if (mapRef.current && markerRef.current) {
-            mapRef.current.setView([latitude, longitude], 16);
-            markerRef.current.setLatLng([latitude, longitude]);
-          }
-          
-          updateLocationData(latitude, longitude);
-          setIsLocating(false);
-          setShowMap(true);
-        },
-        () => {
-          setIsLocating(false);
-          setShowMap(true);
-          alert(isRTL ? "عفواً، لا يمكن الوصول لموقعك الحالي. يرجى تفعيله من الإعدادات." : "Unable to retrieve your location. Please enable GPS.");
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-      );
-    }
+    setIsLocating(true);
+    const requestId = ++locatingRequestRef.current;
+    const watchdog = window.setTimeout(() => {
+      if (requestId !== locatingRequestRef.current) return;
+      locatingRequestRef.current += 1;
+      setIsLocating(false);
+      setLocationNotice(isRTL ? 'تحديد الموقع اتأخر. جرّب تاني أو اختار النقطة على الخريطة.' : 'Location timed out. Retry or choose the point on the map.');
+    }, 17000);
+    navigator.geolocation.getCurrentPosition((position) => {
+      window.clearTimeout(watchdog);
+      if (requestId !== locatingRequestRef.current) return;
+      const { latitude, longitude, accuracy } = position.coords;
+      setIsLocating(false);
+      if (!isValidDeliveryPoint(latitude, longitude)) return;
+      setLocationAccuracy(Number.isFinite(accuracy) ? Math.round(accuracy) : null);
+      mapRef.current?.setView([latitude, longitude], 16);
+      markerRef.current?.setLatLng([latitude, longitude]);
+      if (!Number.isFinite(accuracy) || accuracy > MAX_ACCEPTABLE_LOCATION_ACCURACY_METERS) {
+        reverseGeocodeRequestRef.current += 1;
+        setFormData((prev) => ({ ...prev, lat: latitude, lng: longitude, locationConfirmed: false }));
+        setAllowManualAddress(false);
+        setLocationNotice(isRTL ? 'الموقع تقريبي. حرّك العلامة أو دوس على مكان التوصيل الصحيح لتأكيده.' : 'Approximate location. Move the pin or tap the exact delivery point to confirm.');
+      } else { void updateLocationData(latitude, longitude); }
+    }, (error) => {
+      window.clearTimeout(watchdog);
+      if (requestId !== locatingRequestRef.current) return;
+      setIsLocating(false);
+      setLocationNotice(isRTL
+        ? (error.code === 1 ? 'اسمح للموقع باستخدام موقعك من إعدادات المتصفح أو حدّد النقطة على الخريطة.' : 'تعذر تحديد موقعك. جرّب تاني أو حدّد النقطة على الخريطة.')
+        : (error.code === 1 ? 'Allow location access in your browser or choose the point on the map.' : 'Unable to locate you. Retry or choose the point on the map.'));
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
   };
 
   const saveCurrentOrderDraft = () => saveWebCheckoutDraft({
@@ -383,8 +399,8 @@ export default function Checkout() {
     customerName: formData.name,
     customerPhone: formData.phone,
     customerAddress: deliveryAddress,
-    customerLat: formData.locationConfirmed ? formData.lat : undefined,
-    customerLng: formData.locationConfirmed ? formData.lng : undefined,
+    customerLat: confirmedLocation ? formData.lat : undefined,
+    customerLng: confirmedLocation ? formData.lng : undefined,
     subtotal: totalPrice,
     deliveryFee: totalDeliveryFee,
     discount: 0,
@@ -406,8 +422,8 @@ export default function Checkout() {
       customerName: formData.name.trim(),
       phone: formData.phone.trim(),
       address: deliveryAddress,
-      lat: formData.locationConfirmed ? formData.lat : undefined,
-      lng: formData.locationConfirmed ? formData.lng : undefined,
+      lat: confirmedLocation ? formData.lat : undefined,
+      lng: confirmedLocation ? formData.lng : undefined,
       email: normalizedCustomerEmail || session?.email || undefined,
       items: items.map((item) => ({
         name: `${isRTL ? item.product.name.ar : item.product.name.en}${item.selectedSize ? ` (${isRTL ? 'الحجم' : 'size'}: ${item.selectedSize})` : ''}`,
@@ -503,8 +519,8 @@ export default function Checkout() {
         await saveProfile({
           fullName: formData.name.trim(), phone: formData.phone.trim(),
           defaultAddress: deliveryAddress,
-          defaultLat: formData.locationConfirmed ? formData.lat : null,
-          defaultLng: formData.locationConfirmed ? formData.lng : null,
+          defaultLat: confirmedLocation ? formData.lat : null,
+          defaultLng: confirmedLocation ? formData.lng : null,
           locale: isRTL ? 'ar' : 'en',
         });
       } catch (profileError) {
@@ -902,19 +918,19 @@ export default function Checkout() {
                       <div className="flex flex-col sm:flex-row items-center gap-4">
                          <h3 className="text-lg font-bold text-gray-800">{isRTL ? 'عنوان التوصيل' : 'Delivery Address'}</h3>
                          <div className="flex gap-2 w-full sm:w-auto">
-                            <button onClick={getUserLocation} className="flex-1 sm:flex-none h-12 px-4 bg-sky-50 text-[#153b66] rounded-xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-sky-100 transition-all">
+                            <button type="button" disabled={isLocating} onClick={getUserLocation} className="flex-1 sm:flex-none h-12 px-4 bg-sky-50 text-[#153b66] rounded-xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-sky-100 transition-all">
                                {isLocating ? <div className="w-4 h-4 border-2 border-[#153b66] border-t-transparent rounded-full animate-spin" /> : <Locate className="w-4 h-4" />}
                                {isRTL ? 'موقعي الحالي' : 'Current Location'}
                             </button>
                             <button onClick={() => setShowMap(!showMap)} className={`flex-1 sm:flex-none h-12 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${showMap ? 'bg-[#153b66] text-white' : 'bg-gray-100 text-gray-600'}`}>
                                <Navigation className="w-4 h-4" />
-                               {isRTL ? 'اكتشف الخريطة' : 'Explore Map'}
+                               {showMap ? (isRTL ? 'إخفاء الخريطة' : 'Hide map') : (isRTL ? 'اختيار من الخريطة' : 'Choose on map')}
                             </button>
                          </div>
                       </div>
 
                       {showMap && (
-                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 350, opacity: 1 }} className="w-full rounded-3xl overflow-hidden shadow-inner bg-gray-100 relative group">
+                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="h-[350px] sm:h-[400px] w-full rounded-3xl overflow-hidden shadow-inner bg-gray-100 relative group">
                           <div ref={mapContainerRef} className="w-full h-full z-0" />
                           {!isLeafletReady && !mapLoadError && (
                             <div className="absolute inset-0 flex items-center justify-center bg-white/65 backdrop-blur-sm">
@@ -928,10 +944,10 @@ export default function Checkout() {
                           )}
                           {mapLoadError && (
                             <div className="absolute inset-0 flex items-center justify-center bg-white/75 backdrop-blur-sm px-6 text-center">
-                              <p className="max-w-sm text-sm font-semibold text-red-600">{mapLoadError}</p>
+                              <div className="space-y-3"><p role="alert" className="max-w-sm text-sm font-semibold text-red-600">{mapLoadError}</p><button type="button" onClick={() => setMapAttempt((value) => value + 1)} className="rounded-xl bg-[#153b66] px-4 py-2 font-bold text-white">{isRTL ? 'إعادة المحاولة' : 'Retry map'}</button></div>
                             </div>
                           )}
-                          <div className="absolute top-4 left-4 right-4 z-10 pointer-events-none">
+                          <div className="absolute top-4 left-16 right-4 z-10 pointer-events-none">
                              <div className="bg-white/90 backdrop-blur-md p-3 rounded-2xl shadow-lg border border-white/20 flex items-center gap-3">
                                 <Search className="w-4 h-4 text-[#153b66]" />
                                 <span className="text-xs font-bold text-gray-600">{isRTL ? 'حرك العلامة لتحديد الموقع بدقة' : 'Drag marker to set exact location'}</span>
@@ -945,17 +961,22 @@ export default function Checkout() {
                         </motion.div>
                       )}
 
+                      {locationNotice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">{locationNotice}</p>}
+                      {mapTileNotice && showMap && <div role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800"><p>{mapTileNotice}</p><button type="button" onClick={() => setMapAttempt((value) => value + 1)} className="mt-2 font-bold underline">{isRTL ? 'إعادة تحميل الخريطة' : 'Reload map'}</button></div>}
+
                       <div className={`rounded-2xl border px-4 py-3 text-sm font-bold ${
-                        formData.locationConfirmed
+                        confirmedLocation
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                           : 'border-amber-200 bg-amber-50 text-amber-700'
                       }`}>
-                        {formData.locationConfirmed
-                          ? (isRTL ? 'تم تثبيت نقطة التوصيل بدقة وسيتم إرسالها للمندوب.' : 'The delivery pin is confirmed and will be sent to the driver.')
-                          : (isRTL ? 'لم يتم تثبيت نقطة على الخريطة؛ لن نرسل موقعًا افتراضيًا للمندوب. اكتب العنوان أو حدّد النقطة.' : 'No map pin is confirmed. We will not send a default location to the driver; enter the address or set the pin.')}
+                        {confirmedLocation
+                          ? (isRTL ? 'تم تحديد نقطة التوصيل وسيتم إرسالها مع الطلب.' : 'The delivery pin is confirmed and will be sent with your order.')
+                          : (isRTL ? 'حدّد نقطة التوصيل من الخريطة أو دوس موقعي الحالي عشان الموقع يوصل مع طلبك.' : 'Choose your delivery point on the map or use Current Location to send it with your order.')}
                       </div>
 
-                      <textarea value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} placeholder={isRTL ? 'يرجى كتابة العنوان بالتفصيل (الحي، الشارع، رقم الشقة)' : 'Detailed address (District, Street, Villa/Apt num)'} className="w-full h-32 p-6 rounded-2xl bg-gray-50 border border-gray-100 text-lg font-medium focus:border-[#153b66] outline-none transition-all resize-none shadow-sm" />
+                      {!confirmedLocation && <label className="flex items-start gap-2 text-sm text-gray-600"><input type="checkbox" checked={allowManualAddress} onChange={(event) => setAllowManualAddress(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" /><span>{isRTL ? 'مش قادر أحدد الموقع — أكمل بالعنوان المكتوب فقط والمندوب يتواصل معايا' : 'I cannot set a pin — use my written address and have the driver contact me'}</span></label>}
+
+                      <textarea value={formData.address} onChange={(e) => { addressRevisionRef.current += 1; setFormData((current) => ({...current, address: e.target.value})); }} placeholder={isRTL ? 'يرجى كتابة العنوان بالتفصيل (الحي، الشارع، رقم الشقة)' : 'Detailed address (District, Street, Villa/Apt num)'} className="w-full h-32 p-6 rounded-2xl bg-gray-50 border border-gray-100 text-lg font-medium focus:border-[#153b66] outline-none transition-all resize-none shadow-sm" />
                     </div>
 
                     <div className="space-y-3">
