@@ -1,0 +1,33 @@
+{
+  "name": "riq_paid_invoice_en",
+  "language": "en_US",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "HEADER",
+      "format": "TEXT",
+      "text": "Your Riq Store order summary 💧"
+    },
+    {
+      "type": "BODY",
+      "text": "Hello {{1}},\nWe have received your order payment successfully ✅\n\nOrder number: {{2}}\nOrder date: {{3}}\nPayment method: {{4}}\nPayment status: Paid\n\nAmount details:\nSubtotal: {{5}}\nDelivery fee: {{6}}\nDiscount: {{7}}\nTotal paid: {{8}}\n\nDelivery address:\n{{9}}\n\nExpected delivery: within 24 to 48 hours.\nWe will review your order and contact you if any clarification is needed.\n\nThank you for choosing Riq Water Delivery.",
+      "example": {
+        "body_text": [["Mohammed Ahmed", "RIQ-2026-1001", "9 Nov 2026, 6:34 PM", "Bank card", "SAR 199.00", "SAR 0.00", "SAR 0.00", "SAR 199.00", "Al Rabie District, Riyadh"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Riq Store - Pure water, reliable delivery"
+    },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        {
+          "type": "URL",
+          "text": "Visit store",
+          "url": "https://xn--wgb8axa.com/"
+        }
+      ]
+    }
+  ]
+}

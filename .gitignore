@@ -1,25 +1,18 @@
+
+# Publication hygiene
+.env
+.env.*
+!.env.example
 node_modules/
 dist/
-.cache/
-.expo/
-*.log
-
-mobile/node_modules/
-mobile/.expo/
-mobile/android/.gradle/
-mobile/android/build/
-mobile/android/app/build/
-
-.env
-.env.ngenius.local
-mobile/.env
-docs/mobile-release/apk/*.apk
-
-# Local agent tooling and generated invoice QA artifacts.
+build/
+.output/
+.workspace/
 .kilo/
-output/
-tmp/
-
-# Private supplier invoices and local cost imports must never be published.
+.sites-runtime/
 private/
-public/الفواتير/
+outputs/
+*.log
+*.keystore
+*.p12
+*.pem

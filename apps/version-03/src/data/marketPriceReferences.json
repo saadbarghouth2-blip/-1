@@ -1,0 +1,1245 @@
+{
+  "observedAt": "2026-12-18",
+  "currency": "SAR",
+  "purpose": "مقارنة سوق فقط؛ لا تستخدم لحساب تكلفة شراء أو مستحقات فعلية",
+  "catalogSource": "public products is_published=true + product_city_delivery_rules, read-only",
+  "references": [
+    {
+      "id": "market-1",
+      "productIds": [
+        "nova-200-24"
+      ],
+      "labelAr": "نوفا",
+      "priceSar": 13.25,
+      "pack": "200ml ×24",
+      "url": "https://www.carrefourksa.com/mafsau/ar/beverages/water/still-water/nova-water-200mlx24/p/623214",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-2",
+      "productIds": [
+        "nova-330-40"
+      ],
+      "labelAr": "نوفا",
+      "priceSar": 18.5,
+      "pack": "330ml ×40",
+      "url": "https://lagona.com.sa/brand/nova-water",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-3",
+      "productIds": [
+        "nova-5l-4"
+      ],
+      "labelAr": "نوفا",
+      "priceSar": 17.95,
+      "pack": "5L ×4",
+      "url": "https://lagona.com.sa/brand/nova-water",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "quantity في كتالوج ريق =1 رغم أن الاسم4؛ يلزم تأكيد وحدة البيع"
+    },
+    {
+      "id": "market-4",
+      "productIds": [
+        "nova-12l-2"
+      ],
+      "labelAr": "نوفا",
+      "priceSar": 17.95,
+      "pack": "12L ×2",
+      "url": "https://lagona.com.sa/brand/nova-water",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "quantity في كتالوج ريق =1 رغم أن الاسم2؛ يلزم تأكيد وحدة البيع"
+    },
+    {
+      "id": "market-5",
+      "productIds": [
+        "nova-glass-250-24"
+      ],
+      "labelAr": "نوفا زجاج",
+      "priceSar": 46.5,
+      "pack": "250ml ×24",
+      "url": "https://material.sa/ar/site/product/564-nova-mineral-water-glass",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-6",
+      "productIds": [
+        "nova-glass-250-24"
+      ],
+      "labelAr": "نوفا زجاج",
+      "priceSar": 41.4,
+      "pack": "250ml ×24",
+      "url": "https://platraw.com/ar/product/nova-water-glass-bottle/prod_01JYRS7WM093MN3A8A28VFAE9T",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-b2b-platform",
+      "actualMerchantCost": false,
+      "notesAr": "سعر منصة عامة للشركات؛ ليس عقد توريد ريق"
+    },
+    {
+      "id": "market-7",
+      "productIds": [
+        "al-rayan-200-48"
+      ],
+      "labelAr": "الريان",
+      "priceSar": 12,
+      "pack": "200ml ×48",
+      "url": "https://lagona.com.sa/products/alrayyan-200-48",
+      "observedAt": "2026-12-18",
+      "city": "أبها وخميس مشيط وأحد رفيدة والواديين",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-8",
+      "productIds": [
+        "rafa-250-40"
+      ],
+      "labelAr": "رفا",
+      "priceSar": 14.98,
+      "pack": "250ml ×40",
+      "url": "https://waterak.com/ar/products/rafa-water-250ml-carton",
+      "observedAt": "2026-12-18",
+      "city": "جدة والرياض",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "مجاني فوق100 ريال وفق الصفحة",
+      "kind": "public-bulk-advertised",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-9",
+      "productIds": [
+        "RAfa-330-40"
+      ],
+      "labelAr": "رفا",
+      "priceSar": 10.5,
+      "pack": "330ml ×40",
+      "url": "https://dymwater.com/",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "مجاني فوق190 ريال وفق الصفحة",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-10",
+      "productIds": [
+        "RAFA-250-24"
+      ],
+      "labelAr": "رفا",
+      "priceSar": 5.75,
+      "pack": "250ml ×24",
+      "url": "https://dymwater.com/",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "حجم كتالوج ريق200ml والاسم250ml؛ المقارنة تحتاج تأكيد"
+    },
+    {
+      "id": "market-11",
+      "productIds": [
+        "sky-200-48"
+      ],
+      "labelAr": "سكاي",
+      "priceSar": 12,
+      "pack": "200ml ×48",
+      "url": "https://lagona.com.sa/products/sky-water-200ml-48pk",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-12",
+      "productIds": [
+        "sky-330-40",
+        "sky-330-40-new"
+      ],
+      "labelAr": "سكاي",
+      "priceSar": 19,
+      "pack": "330ml ×40",
+      "url": "https://material.sa/ar/site/product/764",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-13",
+      "productIds": [
+        "naqi-200-48"
+      ],
+      "labelAr": "نقي",
+      "priceSar": 19,
+      "pack": "200ml ×48",
+      "url": "https://material.sa/ar/site/products/18-naqi?group=water",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "توجد حملة10+2؛ لا يعمم سعرها على كل طلب"
+    },
+    {
+      "id": "market-14",
+      "productIds": [
+        "naqi-330-40"
+      ],
+      "labelAr": "نقي",
+      "priceSar": 19,
+      "pack": "330ml ×40",
+      "url": "https://material.sa/ar/site/products/18-naqi?group=water",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "توجد حملة10+2؛ لا يعمم سعرها على كل طلب"
+    },
+    {
+      "id": "market-15",
+      "productIds": [
+        "berain-200-48"
+      ],
+      "labelAr": "بيرين",
+      "priceSar": 17,
+      "pack": "200ml ×48",
+      "url": "https://www.weem.sa/ar/categories/6/subcategory/76",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-16",
+      "productIds": [
+        "berain-330-40"
+      ],
+      "labelAr": "بيرين",
+      "priceSar": 18,
+      "pack": "330ml ×40",
+      "url": "https://www.weem.sa/ar/categories/6/subcategory/76",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-17",
+      "productIds": [
+        "safa-makkah-200-48"
+      ],
+      "labelAr": "صفا مكة",
+      "priceSar": 19.5,
+      "pack": "200ml ×48",
+      "url": "https://toprest.sa/product/safa-makkah-water-200ml-48/",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-18",
+      "productIds": [
+        "safa-5l-4"
+      ],
+      "labelAr": "صفا مكة",
+      "priceSar": 17.08,
+      "pack": "5L ×4",
+      "url": "https://waterak.com/ar/collections/makkah-water",
+      "observedAt": "2026-12-18",
+      "city": "مكة المكرمة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-19",
+      "productIds": [
+        "ival-200-48"
+      ],
+      "labelAr": "إيفال",
+      "priceSar": 14.99,
+      "pack": "200ml ×48",
+      "url": "https://panda.sa/ar/p/143933",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "عرض عام مرصود، ليس سعر توريد متفقا عليه"
+    },
+    {
+      "id": "market-20",
+      "productIds": [
+        "sehtak-200-48"
+      ],
+      "labelAr": "صحتك",
+      "priceSar": 13.99,
+      "pack": "200ml ×48",
+      "url": "https://material.sa/ar/site/product/769-sehtek-water",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-21",
+      "productIds": [
+        "sehtak-330-40"
+      ],
+      "labelAr": "صحتك",
+      "priceSar": 14.5,
+      "pack": "330ml ×40",
+      "url": "https://lagona.com.sa/brand/sehatak-water",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-22",
+      "productIds": [
+        "oska-200-48"
+      ],
+      "labelAr": "أوسكا",
+      "priceSar": 14.5,
+      "pack": "200ml ×48",
+      "url": "https://lagona.com.sa/products/oska-water-200ml-48pk",
+      "observedAt": "2026-12-18",
+      "city": "الرياض وأبها وخميس مشيط وأحد رفيدة",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-23",
+      "productIds": [
+        "oska-330-40"
+      ],
+      "labelAr": "أوسكا",
+      "priceSar": 14.95,
+      "pack": "330ml ×40",
+      "url": "https://lagona.com.sa/brand/oska-water",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-24",
+      "productIds": [
+        "oska-200-48",
+        "oska-330-40"
+      ],
+      "labelAr": "أوسكا الرسمي",
+      "priceSar": 21.65,
+      "pack": "200ml ×48 أو330ml ×40",
+      "url": "https://oskawater.com/",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "manufacturer-public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "تسعير الأعمال بطلب عرض؛ هذا سعر الموقع العام"
+    },
+    {
+      "id": "market-25",
+      "productIds": [
+        "rode-330-40"
+      ],
+      "labelAr": "رود",
+      "priceSar": 11.95,
+      "pack": "330ml ×40",
+      "url": "https://lagona.com.sa/products/rood-water-330ml-40pk",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": ""
+    },
+    {
+      "id": "market-26",
+      "productIds": [
+        "MAY-1.5L-12"
+      ],
+      "labelAr": "ماي",
+      "priceSar": 12,
+      "pack": "1.5L ×12",
+      "url": "https://sahabwater.com/products/مياه-ماي-15-لتر-ونص-12عبوه",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "غير متوفر في المخزون وقت الرصد؛ لا يقارن بعرض قابل للتوريد"
+    },
+    {
+      "id": "market-27",
+      "productIds": [
+        "ival-330-40"
+      ],
+      "labelAr": "إيفال",
+      "priceSar": 23.5,
+      "pack": "330ml ×40",
+      "url": "https://www.carrefourksa.com/mafsau/ar/still-water/ival-water-330ml-x40/p/671699",
+      "observedAt": "2026-12-18",
+      "city": "غير محسوم لكل مدينة",
+      "vat": "شامل الضريبة",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "سعر بيع عام، ليس تكلفة شراء ريق"
+    },
+    {
+      "id": "market-28",
+      "productIds": [
+        "nova-sparkling-glass-750-12"
+      ],
+      "labelAr": "نوفا فوارة زجاج",
+      "priceSar": 70.25,
+      "pack": "750ml ×12",
+      "url": "https://moytna.com/nova-sparkling-glass-water-750ml-12-bottles/p69257592",
+      "observedAt": "2026-12-18",
+      "city": "الرياض",
+      "vat": "غير مصرح به في النص المرصود",
+      "delivery": "غير مؤكد عند العنوان",
+      "kind": "public-retail",
+      "actualMerchantCost": false,
+      "notesAr": "سعر بيع عام، ليس تكلفة شراء ريق"
+    }
+  ],
+  "coverage": [
+    {
+      "productId": "offer-Furata-fly-330-200-ML-10-CARTONS",
+      "nameAr": "عرض التوفير الكبير مياه فراتا ومياه فلاي 10 كرتون",
+      "size": "330ml",
+      "quantityField": 10,
+      "storePriceSar": 125.0,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "offer-Furata-fly-330-200-ML-20-CARTONS",
+      "nameAr": "عرض التوفير الكبير مياه فراتا ومياه فلاي 20 كرتون 330 - 200 مل",
+      "size": "330ml",
+      "quantityField": 20,
+      "storePriceSar": 200.0,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "offer-fly-330-200-15-plus-5",
+      "nameAr": "عرض التوفير الكبير مياه فلاي 25 كرتون",
+      "size": "330ml",
+      "quantityField": 25,
+      "storePriceSar": 235.0,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-200-24",
+      "nameAr": "نوفا 200 مل 24 حبة",
+      "size": "200ml",
+      "quantityField": 24,
+      "storePriceSar": 11.25,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-1"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "offer-fly-140-plus-5",
+      "nameAr": "عرض التوفير الكبير مياه فلاي 50 كرتون",
+      "size": "330ml",
+      "quantityField": 50,
+      "storePriceSar": 425.0,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "MAY-1.5L-12",
+      "nameAr": "ماي 1.5 لتر 12 حبة",
+      "size": "1.5L",
+      "quantityField": 12,
+      "storePriceSar": 11.9,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [
+        "market-26"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "offer-SKY-330-200 ML",
+      "nameAr": "عرض مياه سكاي 50 كرتون",
+      "size": "5L",
+      "quantityField": 50,
+      "storePriceSar": 485.0,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "al-rayan-200-48",
+      "nameAr": "الريان 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 8.75,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [
+        "market-7"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "offer-rafa-330-250",
+      "nameAr": "عرض مياه رفا مكة 50 كرتون",
+      "size": "330ml",
+      "quantityField": 50,
+      "storePriceSar": 485.0,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "naqi-200-40",
+      "nameAr": "نقي 200 مل 40 حبة",
+      "size": "200ml",
+      "quantityField": 40,
+      "storePriceSar": 10.9,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "fly-200-48",
+      "nameAr": "فلاي 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 10.4,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "naqi-200-48",
+      "nameAr": "نقي 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 14.75,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-13"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "rafa-250-40",
+      "nameAr": "رفا مكة 250 مل 40 حبة",
+      "size": "250ml",
+      "quantityField": 40,
+      "storePriceSar": 10.75,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [
+        "market-8"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "safa-makkah-200-48",
+      "nameAr": "صفا مكه 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 19.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-17"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "sehtak-200-48",
+      "nameAr": "صحتك 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 13.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-20"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "sky-200-48",
+      "nameAr": "سكاي 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 10.9,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-11"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "berain-200-48",
+      "nameAr": "بيرين 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 18.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-15"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "ival-200-48",
+      "nameAr": "ايفال 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 13.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-19"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "oska-200-48",
+      "nameAr": "اوسكا 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 13.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-22",
+        "market-24"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "oubi-200-48",
+      "nameAr": "اوبي 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 10.9,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "Rafa Makkah-330-20",
+      "nameAr": "رفا مكة 330 مل 20 حبة",
+      "size": "330ml",
+      "quantityField": 20,
+      "storePriceSar": 5.75,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "fly-330-40",
+      "nameAr": "فلاي 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 10.4,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "sky-330-40",
+      "nameAr": "سكاي 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 10.9,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-12"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "oubi-330-40",
+      "nameAr": "اوبي 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 10.9,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-330-40",
+      "nameAr": "نوفا 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 18.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-2"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "berain-330-40",
+      "nameAr": "بيرين 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 17.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-16"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "safa-makkah-330-40",
+      "nameAr": "صفا مكة 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 17.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "naqi-330-40",
+      "nameAr": "نقي 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 14.75,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-14"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "ival-330-40",
+      "nameAr": "ايفال 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 13.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-27"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "oska-330-40",
+      "nameAr": "اوسكا 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 13.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-23",
+        "market-24"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "RAfa-330-40",
+      "nameAr": "رفا مكة 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 10.75,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [
+        "market-9"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "sehtak-330-40",
+      "nameAr": "صحتك 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 13.5,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [
+        "market-21"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "RAFA-250-24",
+      "nameAr": "رفا مكة 250 مل 24 حبة",
+      "size": "200ml",
+      "quantityField": 24,
+      "storePriceSar": 5.75,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-10"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-500-24",
+      "nameAr": "نوفا 500 مل 24 قارورة",
+      "size": "500ml",
+      "quantityField": 24,
+      "storePriceSar": 16.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "safa-makkah-1.5l-12",
+      "nameAr": "صفا مكة 1.5 لتر 12 حبة",
+      "size": "1.5L",
+      "quantityField": 12,
+      "storePriceSar": 16.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "oubi-real-600-28",
+      "nameAr": "اوبي 600 مل 28 قارورة",
+      "size": "600ml",
+      "quantityField": 28,
+      "storePriceSar": 11.5,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "rode-200-48",
+      "nameAr": "رود 200 مل 48 حبة",
+      "size": "200ml",
+      "quantityField": 48,
+      "storePriceSar": 10.5,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "rode-330-40",
+      "nameAr": "رود 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 10.5,
+      "inStock": true,
+      "cities": [
+        "الرياض"
+      ],
+      "cityRuleSource": "explicit",
+      "referenceIds": [
+        "market-25"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "sky-330-40-new",
+      "nameAr": "سكاي 330 مل 40 حبة",
+      "size": "330ml",
+      "quantityField": 40,
+      "storePriceSar": 10.9,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-12"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "safa-5l-4",
+      "nameAr": "صفا مكة 5 لتر 4 عبوات",
+      "size": "5L",
+      "quantityField": 4,
+      "storePriceSar": 18.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-18"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-5l-4",
+      "nameAr": "نوفا 5 لتر 4 عبوات",
+      "size": "5L",
+      "quantityField": 1,
+      "storePriceSar": 17.5,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-3"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-12l-2",
+      "nameAr": "نوفا 12 لتر2  عبوة",
+      "size": "12L",
+      "quantityField": 1,
+      "storePriceSar": 18.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-4"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-glass-250-24",
+      "nameAr": "نوفا زجاج 250 مل 24 زجاجة",
+      "size": "250ml",
+      "quantityField": 24,
+      "storePriceSar": 38.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-5",
+        "market-6"
+      ],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-glass-750-12",
+      "nameAr": "نوفا زجاج 750 مل 12 زجاجة",
+      "size": "750ml",
+      "quantityField": 10,
+      "storePriceSar": 44.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-sparkling-glass-250-24",
+      "nameAr": "نوفا زجاج فوارة 250 مل 24 زجاجة",
+      "size": "250ml",
+      "quantityField": 24,
+      "storePriceSar": 65.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [],
+      "actualPurchaseCostSar": null
+    },
+    {
+      "productId": "nova-sparkling-glass-750-12",
+      "nameAr": "نوفا زجاج فوارة 750 مل 12 زجاجة",
+      "size": "750ml",
+      "quantityField": 12,
+      "storePriceSar": 70.0,
+      "inStock": true,
+      "cities": [
+        "الرياض",
+        "الدمام",
+        "الأحساء"
+      ],
+      "cityRuleSource": "legacy-default",
+      "referenceIds": [
+        "market-28"
+      ],
+      "actualPurchaseCostSar": null
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /checkout
+Disallow: /cart
+Sitemap: https://xn--wgb8axa.com/sitemap.xml

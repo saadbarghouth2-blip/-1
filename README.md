@@ -1,73 +1,165 @@
-# React + TypeScript + Vite
+# riq-store-versions
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A reviewed source snapshot of an existing website project.
 
-Currently, two official plugins are available:
+See [Application guide](APPLICATIONS.md) for the version and component map.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Applications
 
-## React Compiler
+### `apps/version-01/mobile`
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Package: `riq-mobile`.
 
-## Expanding the ESLint configuration
+Available scripts: `assets`, `dev`, `android`, `ios`, `test`, `typecheck`, `doctor`, `build:android`, `build:ios`, `build:preview:android`, `submit:android`, `submit:ios`.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Run package commands from this directory. Review package scripts before installing dependencies.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### `apps/version-01`
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Package: `riq-store-platform`.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Available scripts: `dev`, `payments:preflight`, `payments:test`, `seo:assets`, `mobile:assets`, `build`, `mobile:dev`, `mobile:preflight`, `mobile:typecheck`, `mobile:doctor`, `mobile:test`, `mobile:login`, `mobile:project:init`, `mobile:whoami`, `mobile:build:android`, `mobile:build:ios`, `mobile:build:preview:android`, `mobile:submit:android`, `mobile:submit:ios`, `shared:test`, `lint`, `preview`, `web:package:hostinger`.
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Run package commands from this directory. Review package scripts before installing dependencies.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### `apps/version-01/packages/shared`
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Package: `@riq/shared`.
+
+Available scripts: .
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-02/mobile`
+
+Package: `riq-mobile`.
+
+Available scripts: `assets`, `dev`, `android`, `ios`, `test`, `typecheck`, `doctor`, `build:android`, `build:ios`, `build:preview:android`, `submit:android`, `submit:ios`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-02`
+
+Package: `riq-store-platform`.
+
+Available scripts: `dev`, `payments:preflight`, `payments:test`, `seo:assets`, `mobile:assets`, `build`, `mobile:dev`, `mobile:preflight`, `mobile:typecheck`, `mobile:doctor`, `mobile:test`, `mobile:login`, `mobile:project:init`, `mobile:whoami`, `mobile:build:android`, `mobile:build:ios`, `mobile:build:preview:android`, `mobile:submit:android`, `mobile:submit:ios`, `shared:test`, `lint`, `preview`, `web:package:hostinger`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-02/packages/shared`
+
+Package: `@riq/shared`.
+
+Available scripts: .
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-03/mobile`
+
+Package: `riq-mobile`.
+
+Available scripts: `assets`, `dev`, `android`, `ios`, `test`, `typecheck`, `doctor`, `build:android`, `build:ios`, `build:preview:android`, `submit:android`, `submit:ios`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-03`
+
+Package: `riq-store-platform`.
+
+Available scripts: `dev`, `payments:preflight`, `payments:test`, `seo:assets`, `mobile:assets`, `build`, `mobile:dev`, `mobile:preflight`, `mobile:typecheck`, `mobile:doctor`, `mobile:test`, `mobile:login`, `mobile:project:init`, `mobile:whoami`, `mobile:build:android`, `mobile:build:ios`, `mobile:build:preview:android`, `mobile:submit:android`, `mobile:submit:ios`, `shared:test`, `lint`, `preview`, `web:package:hostinger`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-03/packages/shared`
+
+Package: `@riq/shared`.
+
+Available scripts: .
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-04/mobile`
+
+Package: `riq-mobile`.
+
+Available scripts: `assets`, `dev`, `android`, `ios`, `test`, `typecheck`, `doctor`, `build:android`, `build:ios`, `build:preview:android`, `submit:android`, `submit:ios`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-04`
+
+Package: `riq-store-platform`.
+
+Available scripts: `dev`, `seo:assets`, `mobile:assets`, `build`, `mobile:dev`, `mobile:preflight`, `mobile:typecheck`, `mobile:doctor`, `mobile:test`, `mobile:login`, `mobile:project:init`, `mobile:whoami`, `mobile:build:android`, `mobile:build:ios`, `mobile:build:preview:android`, `mobile:submit:android`, `mobile:submit:ios`, `shared:test`, `lint`, `preview`, `web:package:hostinger`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-04/packages/shared`
+
+Package: `@riq/shared`.
+
+Available scripts: .
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-05/mobile`
+
+Package: `riq-mobile`.
+
+Available scripts: `assets`, `build`, `dev`, `android`, `ios`, `test`, `typecheck`, `doctor`, `build:android`, `build:ios`, `build:preview:android`, `submit:android`, `submit:ios`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-05`
+
+Package: `riq-store-platform`.
+
+Available scripts: `dev`, `seo:assets`, `mobile:assets`, `build`, `mobile:dev`, `mobile:preflight`, `mobile:typecheck`, `mobile:doctor`, `mobile:test`, `mobile:login`, `mobile:project:init`, `mobile:whoami`, `mobile:build:android`, `mobile:build:ios`, `mobile:build:preview:android`, `mobile:submit:android`, `mobile:submit:ios`, `shared:test`, `lint`, `preview`, `web:package:hostinger`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-05/packages/shared`
+
+Package: `@riq/shared`.
+
+Available scripts: .
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-06/mobile`
+
+Package: `riq-mobile`.
+
+Available scripts: `assets`, `build`, `dev`, `android`, `ios`, `test`, `typecheck`, `doctor`, `build:android`, `build:ios`, `build:preview:android`, `submit:android`, `submit:ios`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-06`
+
+Package: `riq-store-platform`.
+
+Available scripts: `dev`, `seo:assets`, `mobile:assets`, `build`, `mobile:dev`, `mobile:preflight`, `mobile:typecheck`, `mobile:doctor`, `mobile:test`, `mobile:login`, `mobile:project:init`, `mobile:whoami`, `mobile:build:android`, `mobile:build:ios`, `mobile:build:preview:android`, `mobile:submit:android`, `mobile:submit:ios`, `shared:test`, `lint`, `preview`, `web:package:hostinger`.
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+### `apps/version-06/packages/shared`
+
+Package: `@riq/shared`.
+
+Available scripts: .
+
+Run package commands from this directory. Review package scripts before installing dependencies.
+
+Use the package manager matching the committed lockfile. Configure your own service credentials before connecting any backend. Build and preview locally before deployment.
+
+## Configuration and privacy
+
+Local environment files, authentication sessions, signing keys, private exports, staff CVs, caches, and Git history are not included. Embedded service tokens found during review were replaced with `CONFIGURE_*` placeholders. Public branding and intentional public contact details are retained.
+
+Set up your own backend project and keys. Do not reuse identifiers from an example as proof of access. Review database policies before running migrations. Do not run seed, reset, deployment, or payment scripts against a production service.
+
+See `PUBLICATION-NOTES.md` for omitted files and validation status.
+
+## License and assets
+
+Existing license notices are retained where supplied. No new license is granted for source or third-party assets without established provenance. Public repository visibility alone does not grant reuse rights. Brand names, photographs, map data, fonts, and media may have separate terms.
