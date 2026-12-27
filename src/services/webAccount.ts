@@ -231,6 +231,7 @@ type SubmittedWebOrderMetadata = {
   paymentStatus: 'unpaid' | 'pending_verification';
   deliveryCity?: string;
   floorLevel?: string;
+  floorDeliveryFee?: number;
 };
 
 async function persistOrderRecord(
@@ -274,7 +275,7 @@ async function persistOrderRecord(
   if (!orderData) {
     const { data: existingOrder, error: existingOrderError } = await client
       .from('orders')
-      .select('id')
+      .select('id, customer_name, customer_phone, customer_email, customer_address, customer_lat, customer_lng, total_items, subtotal, delivery_fee, discount, final_total, customer_notes, order_items(product_id, name, quantity, unit_price, line_total)')
       .eq('payment_reference', draft.reference)
       .eq('user_id', userId)
       .maybeSingle();
@@ -285,6 +286,41 @@ async function persistOrderRecord(
 
     if (!existingOrder) {
       throw new Error('The order already exists but could not be loaded safely.');
+    }
+
+    // A retry must never send a new quotation for an already saved sale.
+    const cents = (value: unknown) => Math.round(Number(value) * 100);
+    const notes = (value: string | null) => {
+      try {
+        const parsed = JSON.parse(value ?? '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch { return {}; }
+    };
+    const savedNotes = notes(existingOrder.customer_notes);
+    const requestedNotes = notes(customerNotes);
+    const mismatch = existingOrder.customer_name !== draft.customerName
+      || existingOrder.customer_phone !== draft.customerPhone
+      || existingOrder.customer_email !== email
+      || existingOrder.customer_address !== draft.customerAddress
+      || (existingOrder.customer_lat ?? null) !== (draft.customerLat ?? null)
+      || (existingOrder.customer_lng ?? null) !== (draft.customerLng ?? null)
+      || existingOrder.total_items !== draft.items.reduce((sum, item) => sum + (item.cartonQuantity ?? item.quantity), 0)
+      || cents(existingOrder.subtotal) !== cents(draft.subtotal)
+      || cents(existingOrder.delivery_fee) !== cents(draft.deliveryFee)
+      || cents(existingOrder.discount) !== cents(draft.discount)
+      || cents(existingOrder.final_total) !== cents(draft.finalTotal)
+      || savedNotes.paymentMethod !== requestedNotes.paymentMethod
+      || savedNotes.floorLevel !== requestedNotes.floorLevel
+      || savedNotes.floorDeliveryFee !== requestedNotes.floorDeliveryFee
+      || savedNotes.deliveryCity !== requestedNotes.deliveryCity
+      || (existingOrder.order_items ?? []).some((saved) => {
+        const item = draft.items.find((candidate) => candidate.productId === saved.product_id);
+        return !item || item.name !== saved.name || item.quantity !== saved.quantity
+          || cents(item.unitPrice) !== cents(saved.unit_price)
+          || cents(item.lineTotal) !== cents(saved.line_total);
+      });
+    if (mismatch) {
+      throw new Error('Saved order details differ. Contact the store before resubmitting this order.');
     }
 
     orderData = existingOrder;
@@ -348,6 +384,7 @@ export async function persistSubmittedWebOrder(
     paymentStatus: metadata.paymentStatus,
     ...(metadata.deliveryCity ? { deliveryCity: metadata.deliveryCity } : {}),
     ...(metadata.floorLevel ? { floorLevel: metadata.floorLevel } : {}),
+    ...(metadata.floorDeliveryFee !== undefined ? { floorDeliveryFee: metadata.floorDeliveryFee } : {}),
   });
 
   return persistOrderRecord(

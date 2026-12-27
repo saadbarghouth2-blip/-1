@@ -1,9 +1,11 @@
 import { formatSarPrice } from '../lib/utils';
 import type { InvoiceData } from '../lib/invoice';
+import { getDeliveryFeeBreakdown } from '../lib/deliveryFeeBreakdown';
 
 /** Lightweight HTML receipt: exporting the full invoice stays an on-demand action. */
 export default function OrderReceiptSummary({ invoice, isRTL }: { invoice: InvoiceData; isRTL: boolean }) {
   const t = (ar: string, en: string) => isRTL ? ar : en;
+  const { deliveryFee, floorFee } = getDeliveryFeeBreakdown(invoice.deliveryFee, invoice.floorDeliveryFee);
   const issuedDate = new Date(invoice.issuedAt);
   const issuedLabel = Number.isNaN(issuedDate.getTime()) ? null : issuedDate.toLocaleString(isRTL ? 'ar-SA' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
   const status = invoice.paymentStatus === 'paid' ? t('مدفوع', 'Paid') : invoice.paymentStatus === 'pending_verification' ? t('بانتظار مراجعة التحويل', 'Transfer under review') : t('غير مدفوع', 'Unpaid');
@@ -28,7 +30,8 @@ export default function OrderReceiptSummary({ invoice, isRTL }: { invoice: Invoi
       </details>
       <dl className="space-y-2 py-4 text-sm text-slate-600">
         <div className="flex justify-between gap-3"><dt>{t('المجموع الفرعي', 'Subtotal')}</dt><dd>{formatSarPrice(invoice.subtotal, isRTL)}</dd></div>
-        <div className="flex justify-between gap-3"><dt>{t('رسوم التوصيل', 'Delivery')}</dt><dd>{formatSarPrice(invoice.deliveryFee, isRTL)}</dd></div>
+        <div className="flex justify-between gap-3"><dt>{t('رسوم التوصيل', 'Delivery')}</dt><dd>{formatSarPrice(deliveryFee, isRTL)}</dd></div>
+        {floorFee > 0 && <div className="flex justify-between gap-3"><dt>{t('رسوم طلوع للدور', 'Floor delivery fee')}</dt><dd>{formatSarPrice(floorFee, isRTL)}</dd></div>}
         <div className="flex justify-between gap-3"><dt>{t('الخصم', 'Discount')}</dt><dd>{formatSarPrice(invoice.discount, isRTL)}</dd></div>
         <div className="flex justify-between gap-3 rounded-xl bg-[#153b66] px-4 py-4 text-base font-black text-white"><dt>{t('الإجمالي', 'Total')}</dt><dd>{formatSarPrice(invoice.total, isRTL)}</dd></div>
       </dl>

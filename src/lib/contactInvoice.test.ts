@@ -73,3 +73,20 @@ describe('order email invoice', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+
+describe('WhatsApp floor charge', () => {
+  it.each([false, true])('keeps the 215 subtotal and 25 floor fee in the 240 total (RTL %s)', async (isRTL) => {
+    const { buildOrderWhatsAppLink } = await import('./contact');
+    const url = new URL(buildOrderWhatsAppLink({ ...payload, isRTL, subtotal: 215,
+      deliveryFee: 25, floorDeliveryFee: 25, finalTotal: 240, totalItems: 20,
+      items: [{ name: 'Water', quantity: 20, unitPrice: 10.75, lineTotal: 215 }],
+    }));
+    const message = url.searchParams.get('text') ?? '';
+    expect(message).toContain(isRTL ? 'رسوم طلوع للدور' : 'Floor delivery fee');
+    expect(message).toContain('240.00');
+    expect(message).toContain('25.00');
+    expect(message).toContain(payload.orderReference);
+    expect(message).toMatch(isRTL ? /رسوم التوصيل: .*0\.00/ : /Delivery fee: .*0\.00/);
+  });
+});

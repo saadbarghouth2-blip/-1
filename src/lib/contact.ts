@@ -1,3 +1,4 @@
+import { getDeliveryFeeBreakdown } from './deliveryFeeBreakdown';
 import { formatSarPrice } from './utils';
 import { BRAND_NAME_EN, BRAND_NAME_LOCKUP } from './brand';
 
@@ -139,6 +140,8 @@ export type OrderEmailPayload = {
   totalItems: number;
   subtotal: number;
   deliveryFee: number;
+  /** Included in deliveryFee, never added twice. */
+  floorDeliveryFee?: number;
   discount: number;
   finalTotal: number;
   paymentMethod?: CheckoutPaymentMethod;
@@ -325,6 +328,11 @@ export function buildOrderWhatsAppLink(payload: OrderEmailPayload) {
   const locationUrl = buildGoogleMapsLink(payload.lat, payload.lng);
   const paymentMethodLabel = getManualPaymentMethodLabel(payload.paymentMethod, payload.isRTL);
   const paymentStatusLabel = getPaymentStatusLabel(payload);
+  const { deliveryFee, floorFee } = getDeliveryFeeBreakdown(payload.deliveryFee, payload.floorDeliveryFee);
+  const feeLines = [
+    `${payload.isRTL ? 'رسوم التوصيل' : 'Delivery fee'}: ${formatSarPrice(deliveryFee, payload.isRTL)}`,
+    ...(floorFee > 0 ? [`${payload.isRTL ? 'رسوم طلوع للدور' : 'Floor delivery fee'}: ${formatSarPrice(floorFee, payload.isRTL)}`] : []),
+  ];
   const orderItems = payload.items
     .map((item, index) => {
       const unitPrice = formatSarPrice(item.unitPrice, payload.isRTL);
@@ -356,6 +364,7 @@ export function buildOrderWhatsAppLink(payload: OrderEmailPayload) {
       : [];
 
   const lines = [
+    ...(payload.orderReference ? [`${payload.isRTL ? 'رقم الطلب' : 'Order reference'}: ${payload.orderReference}`] : []),
     payload.isRTL ? '\u0637\u0644\u0628 \u062c\u062f\u064a\u062f - \u0645\u062a\u062c\u0631 \u0631\u064a\u0642' : 'New order - Riq Store',
     payload.isRTL ? '------------------------' : '----------------------',
     '',
@@ -380,7 +389,7 @@ export function buildOrderWhatsAppLink(payload: OrderEmailPayload) {
     payload.isRTL ? '\u0645\u0644\u062e\u0635 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629' : 'Invoice summary',
     `${payload.isRTL ? '\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0643\u0631\u0627\u062a\u064a\u0646' : 'Total cartons'}: ${payload.totalItems}`,
     `${payload.isRTL ? '\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0627\u0644\u0641\u0631\u0639\u064a' : 'Subtotal'}: ${formatSarPrice(payload.subtotal, payload.isRTL)}`,
-    `${payload.isRTL ? '\u0631\u0633\u0648\u0645 \u0627\u0644\u062a\u0648\u0635\u064a\u0644' : 'Delivery fee'}: ${formatSarPrice(payload.deliveryFee, payload.isRTL)}`,
+    ...feeLines,
     `${payload.isRTL ? '\u0627\u0644\u062e\u0635\u0645' : 'Discount'}: ${formatSarPrice(payload.discount, payload.isRTL)}`,
     `${payload.isRTL ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0646\u0647\u0627\u0626\u064a' : 'Final total'}: ${formatSarPrice(payload.finalTotal, payload.isRTL)}`,
   ];
@@ -405,6 +414,7 @@ export function buildOrderWhatsAppLink(payload: OrderEmailPayload) {
   }
 
   const compactLines = [
+    ...(payload.orderReference ? [`${payload.isRTL ? 'رقم الطلب' : 'Order reference'}: ${payload.orderReference}`] : []),
     payload.isRTL ? '\u0637\u0644\u0628 \u062c\u062f\u064a\u062f - \u0645\u062a\u062c\u0631 \u0631\u064a\u0642' : 'New order - Riq Store',
     payload.isRTL ? '------------------------' : '----------------------',
     '',
@@ -429,7 +439,7 @@ export function buildOrderWhatsAppLink(payload: OrderEmailPayload) {
     payload.isRTL ? '\u0645\u0644\u062e\u0635 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629' : 'Invoice summary',
     `${payload.isRTL ? '\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0643\u0631\u0627\u062a\u064a\u0646' : 'Total cartons'}: ${payload.totalItems}`,
     `${payload.isRTL ? '\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0627\u0644\u0641\u0631\u0639\u064a' : 'Subtotal'}: ${formatSarPrice(payload.subtotal, payload.isRTL)}`,
-    `${payload.isRTL ? '\u0631\u0633\u0648\u0645 \u0627\u0644\u062a\u0648\u0635\u064a\u0644' : 'Delivery fee'}: ${formatSarPrice(payload.deliveryFee, payload.isRTL)}`,
+    ...feeLines,
     `${payload.isRTL ? '\u0627\u0644\u062e\u0635\u0645' : 'Discount'}: ${formatSarPrice(payload.discount, payload.isRTL)}`,
     `${payload.isRTL ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0646\u0647\u0627\u0626\u064a' : 'Final total'}: ${formatSarPrice(payload.finalTotal, payload.isRTL)}`,
   ];
@@ -607,6 +617,7 @@ function shortEmailOrderReference(value?: string) {
 export function buildOrderInvoiceSummary(payload: OrderEmailPayload) {
   const ar = payload.isRTL;
   const amount = (value: number) => formatSarPrice(value, ar);
+  const { deliveryFee, floorFee } = getDeliveryFeeBreakdown(payload.deliveryFee, payload.floorDeliveryFee);
   return [
     ar ? 'فاتورة طلب — متجر ريق' : 'Order invoice — Riq Store',
     `${ar ? 'رقم الطلب' : 'Order number'}: #${shortEmailOrderReference(payload.orderReference)}`,
@@ -619,7 +630,8 @@ export function buildOrderInvoiceSummary(payload: OrderEmailPayload) {
     ...payload.items.map((item, index) => `${index + 1}. ${item.name}\n${ar ? 'الكمية' : 'Quantity'}: ${item.quantity} × ${amount(item.unitPrice)} = ${amount(item.lineTotal)}`),
     '',
     `${ar ? 'المجموع الفرعي' : 'Subtotal'}: ${amount(payload.subtotal)}`,
-    `${ar ? 'رسوم التوصيل' : 'Delivery fee'}: ${amount(payload.deliveryFee)}`,
+    `${ar ? 'رسوم التوصيل' : 'Delivery fee'}: ${amount(deliveryFee)}`,
+    ...(floorFee > 0 ? [`${ar ? 'رسوم طلوع للدور' : 'Floor delivery fee'}: ${amount(floorFee)}`] : []),
     `${ar ? 'الخصم' : 'Discount'}: ${amount(payload.discount)}`,
     `${ar ? 'الإجمالي' : 'Total'}: ${amount(payload.finalTotal)}`,
     '',

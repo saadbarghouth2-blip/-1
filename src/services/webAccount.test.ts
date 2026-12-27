@@ -62,10 +62,10 @@ describe('persistSubmittedWebOrder', () => {
       items: [{
         productId: 'water-1',
         name: 'Water carton',
-        quantity: 15,
-        cartonQuantity: 15,
+        quantity: 20,
+        cartonQuantity: 20,
         unitPrice: 10,
-        lineTotal: 150,
+        lineTotal: 200,
         image: '/water.jpg',
       }],
     }, {
@@ -91,27 +91,39 @@ describe('persistSubmittedWebOrder', () => {
     ], { onConflict: 'order_id,product_id', ignoreDuplicates: true });
   });
 
-  it('reuses the original immutable order when the same reference is submitted again', async () => {
+  const draft = {
+    reference: 'web-order-1', customerName: 'Customer', customerPhone: '0500000000',
+    customerAddress: 'Riyadh', subtotal: 215, deliveryFee: 25, discount: 0,
+    finalTotal: 240, locale: 'ar' as const,
+    items: [{ productId: 'water-1', name: 'Water', quantity: 20, unitPrice: 10.75, lineTotal: 215, image: '' }],
+  };
+  const metadata = { channel: 'whatsapp' as const, paymentMethod: 'pos_on_delivery', paymentStatus: 'unpaid' as const };
+  function existing() {
     mocks.orderMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
-
-    const orderId = await persistSubmittedWebOrder(null, {
-      reference: 'web-order-1',
-      customerName: 'Changed name must not overwrite the sale',
-      customerPhone: '0500000000',
-      customerAddress: 'Riyadh',
-      subtotal: 200,
-      deliveryFee: 0,
-      discount: 0,
-      finalTotal: 200,
-      locale: 'ar',
-      items: [],
-    }, {
-      channel: 'whatsapp',
-      paymentMethod: 'cash_on_delivery',
-      paymentStatus: 'unpaid',
-    });
-
-    expect(orderId).toBe('order-1');
-    expect(mocks.existingMaybeSingle).toHaveBeenCalledOnce();
+    mocks.existingMaybeSingle.mockResolvedValueOnce({ data: {
+      id: 'order-1', customer_name: draft.customerName, customer_phone: draft.customerPhone,
+      customer_email: null, customer_address: draft.customerAddress, total_items: 20, subtotal: 215,
+      delivery_fee: 25, discount: 0, final_total: 240,
+      customer_notes: JSON.stringify(metadata),
+      order_items: [{ product_id: 'water-1', name: 'Water', quantity: 20, unit_price: 10.75, line_total: 215 }],
+    }, error: null });
+  }
+  it('allows an identical retry of a saved order', async () => {
+    existing();
+    await expect(persistSubmittedWebOrder(null, draft, metadata)).resolves.toBe('order-1');
+  });
+  it.each([
+    { deliveryFee: 0, finalTotal: 215 },
+    { customerAddress: 'Another address' },
+    { items: [{ ...draft.items[0], quantity: 10, lineTotal: 107.5 }] },
+  ])('rejects changed saved details before writing any items: %j', async (change) => {
+    existing();
+    await expect(persistSubmittedWebOrder(null, { ...draft, ...change }, metadata)).rejects.toThrow('Saved order details differ');
+    expect(mocks.itemUpsert).not.toHaveBeenCalled();
+  });
+  it('rejects changing the payment method of an existing order', async () => {
+    existing();
+    await expect(persistSubmittedWebOrder(null, draft, { ...metadata, paymentMethod: 'bank_transfer' })).rejects.toThrow('Saved order details differ');
+    expect(mocks.itemUpsert).not.toHaveBeenCalled();
   });
 });

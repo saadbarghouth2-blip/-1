@@ -5,6 +5,7 @@ import {
   BUSINESS_TAX_NUMBER,
 } from './contact';
 import { BRAND_LOGO_SRC } from './brand';
+import { getDeliveryFeeBreakdown } from './deliveryFeeBreakdown';
 
 export type InvoiceItem = {
   name: string;
@@ -26,6 +27,7 @@ export type InvoiceData = {
   items: InvoiceItem[];
   subtotal: number;
   deliveryFee: number;
+  floorDeliveryFee?: number;
   discount: number;
   total: number;
 };
@@ -66,6 +68,7 @@ export function formatShortOrderReference(value: string) {
 }
 
 function buildInvoiceElement(data: InvoiceData) {
+  const { deliveryFee, floorFee } = getDeliveryFeeBreakdown(data.deliveryFee, data.floorDeliveryFee);
   const displayReference = formatShortOrderReference(data.orderNumber);
   const issuedAt = new Date(data.issuedAt);
   const issuedLabel = Number.isNaN(issuedAt.getTime())
@@ -128,7 +131,8 @@ function buildInvoiceElement(data: InvoiceData) {
 
         <section style="width:370px;margin:22px 0 26px auto;background:#fff;border:1px solid #d8e4ec;border-top:5px solid #0b6a91;border-radius:16px;padding:14px 18px 17px;box-sizing:border-box;text-align:right;direction:rtl;">
           <div class="sum"><span>المجموع الفرعي</span><strong>${money(data.subtotal)}</strong></div>
-          <div class="sum"><span>رسوم التوصيل</span><strong>${money(data.deliveryFee)}</strong></div>
+          <div class="sum"><span>رسوم التوصيل</span><strong>${money(deliveryFee)}</strong></div>
+          ${floorFee > 0 ? `<div class="sum"><span>رسوم طلوع للدور</span><strong>${money(floorFee)}</strong></div>` : ''}
           <div class="sum"><span>الخصم</span><strong>${money(data.discount)}</strong></div>
           <div class="sum"><span>الضريبة المشمولة (15%)</span><strong>${money(includedVat)}</strong></div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px;border-radius:12px;background:#153b66;color:#fff;font-size:17px;"><span>الإجمالي</span><strong>${money(data.total)}</strong></div>

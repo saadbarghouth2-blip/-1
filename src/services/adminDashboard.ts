@@ -1,6 +1,7 @@
 import { isCurrentUserProductAdmin } from './productAdmin';
 import { loadOrderFulfillment, type FulfillmentStatus } from './orderFulfillment';
 import { isSaudiAnalyticsOrder } from '../lib/orderMarketEligibility';
+import { getDeliveryFeeBreakdown } from '../lib/deliveryFeeBreakdown';
 import { getSupabaseClient, getSupabaseConfigError, isSupabaseConfigured } from '../lib/supabase';
 
 export type AdminOrder = {
@@ -22,6 +23,7 @@ export type AdminOrder = {
   totalItems: number;
   subtotal: number;
   deliveryFee: number;
+  floorDeliveryFee?: number;
   discount: number;
   finalTotal: number;
   createdAt: string;
@@ -68,7 +70,7 @@ function getClient() {
 function parseOrderNotes(
   value: unknown,
   fallbackSource: unknown,
-): Pick<AdminOrder, 'source' | 'channel' | 'paymentMethod' | 'paymentStatus'> {
+): Pick<AdminOrder, 'source' | 'channel' | 'paymentMethod' | 'paymentStatus' | 'floorDeliveryFee'> {
   const source = typeof fallbackSource === 'string' && fallbackSource ? fallbackSource : 'unknown';
   if (typeof value !== 'string' || !value.trim()) {
     return { source, channel: null, paymentMethod: null, paymentStatus: 'paid' as const };
@@ -80,6 +82,7 @@ function parseOrderNotes(
       channel?: unknown;
       paymentMethod?: unknown;
       paymentStatus?: unknown;
+      floorDeliveryFee?: unknown;
     };
     const paymentStatus = notes.paymentStatus === 'unpaid' || notes.paymentStatus === 'pending_verification'
       ? notes.paymentStatus
@@ -89,6 +92,7 @@ function parseOrderNotes(
       channel: typeof notes.channel === 'string' ? notes.channel : null,
       paymentMethod: typeof notes.paymentMethod === 'string' ? notes.paymentMethod : null,
       paymentStatus,
+      floorDeliveryFee: typeof notes.floorDeliveryFee === 'number' ? notes.floorDeliveryFee : undefined,
     };
   } catch {
     return { source, channel: null, paymentMethod: null, paymentStatus: 'paid' as const };
@@ -262,6 +266,8 @@ export async function loadAdminSalesDashboard(email: string | null | undefined):
       totalItems: Number(order.total_items ?? 0),
       subtotal: Number(order.subtotal ?? 0),
       deliveryFee: Number(order.delivery_fee ?? 0),
+      floorDeliveryFee: getDeliveryFeeBreakdown(Number(order.delivery_fee ?? 0), orderMetadata.floorDeliveryFee).hasFloorBreakdown
+        ? orderMetadata.floorDeliveryFee : undefined,
       discount: Number(order.discount ?? 0),
       finalTotal: Number(order.final_total ?? 0),
       createdAt: order.created_at,

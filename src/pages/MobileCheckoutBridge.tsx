@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { formatSarPrice } from '@riq/shared';
 import { Banknote, CreditCard, Landmark } from 'lucide-react';
 import {
@@ -21,6 +21,7 @@ export default function MobileCheckoutBridge() {
   const [paymentMethod, setPaymentMethod] = useState<ManualPaymentMethod>('cash_on_delivery');
   const [orderReference] = useState(() => createWebCheckoutReference());
   const [isRecordingOrder, setIsRecordingOrder] = useState(false);
+  const sendingRef = useRef(false);
   const [orderRecordNotice, setOrderRecordNotice] = useState('');
   const selectedPaymentMethodLabel = getManualPaymentMethodLabel(paymentMethod, isRTL);
   const paymentMethodIcons = {
@@ -35,10 +36,11 @@ export default function MobileCheckoutBridge() {
 
     return buildOrderWhatsAppLink({
       ...payload,
+      orderReference,
       paymentMethod,
       isRTL,
     });
-  }, [isRTL, payload, paymentMethod]);
+  }, [isRTL, payload, paymentMethod, orderReference]);
 
   const returnToApp = () => {
     window.location.replace(
@@ -50,10 +52,11 @@ export default function MobileCheckoutBridge() {
   };
 
   const handleWhatsAppOrder = () => {
-    if (!payload) {
+    if (!payload || sendingRef.current) {
       return;
     }
 
+    sendingRef.current = true;
     setIsRecordingOrder(true);
     setOrderRecordNotice('');
     void import('../services/webAccount')
@@ -87,18 +90,19 @@ export default function MobileCheckoutBridge() {
           paymentStatus: paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid',
         },
       ))
-      .then(() => setOrderRecordNotice(isRTL ? 'تم تسجيل الطلب في لوحة المبيعات.' : 'The order was saved to the sales dashboard.'))
+      .then(() => {
+        setOrderRecordNotice(isRTL ? 'تم تسجيل الطلب في لوحة المبيعات.' : 'The order was saved to the sales dashboard.');
+        openWhatsAppLink(whatsappLink);
+      })
       .catch((error) => {
         console.error('Unable to record the submitted mobile bridge order.', error);
         setOrderRecordNotice(
           isRTL
-            ? 'تم فتح واتساب، لكن تعذر تسجيل الطلب. يمكنك المحاولة مرة أخرى دون تكراره.'
-            : 'WhatsApp opened, but the order could not be saved. You can retry without duplicating it.',
+            ? 'تعذر تأكيد بيانات وإجمالي الطلب. راجع المتجر قبل إعادة الإرسال.'
+            : 'Order details and total could not be confirmed. Contact the store before resubmitting.',
         );
       })
-      .finally(() => setIsRecordingOrder(false));
-
-    openWhatsAppLink(whatsappLink);
+      .finally(() => { sendingRef.current = false; setIsRecordingOrder(false); });
   };
 
   if (!payload) {

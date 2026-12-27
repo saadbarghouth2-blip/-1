@@ -152,7 +152,6 @@ export default function Checkout() {
   // A synchronous guard also covers clicks before React renders disabled buttons.
   const submissionInFlightRef = useRef(false);
   const submittedOrderRef = useRef(Boolean(checkoutAttempt.confirmedChannel));
-  const recordedOrderRef = useRef(false);
   const orderEmailSentRef = useRef(false);
   const customerEmailSentRef = useRef<boolean | null>(null);
 
@@ -434,6 +433,7 @@ export default function Checkout() {
       totalItems: totalCartons,
       subtotal: totalPrice,
       deliveryFee: totalDeliveryFee,
+      floorDeliveryFee,
       discount: 0,
       finalTotal,
       paymentMethod,
@@ -461,6 +461,7 @@ export default function Checkout() {
     deliveryFee: totalDeliveryFee,
     discount: 0,
     total: finalTotal,
+    floorDeliveryFee,
   });
 
   const handleInvoiceDownload = async (format: InvoiceDownloadFormat) => {
@@ -494,7 +495,6 @@ export default function Checkout() {
   };
 
   const recordSubmittedOrder = async (channel: 'whatsapp' | 'email' | 'online') => {
-    if (recordedOrderRef.current) return;
     const draft = saveCurrentOrderDraft();
 
     if (!isConfigured) {
@@ -511,9 +511,9 @@ export default function Checkout() {
         paymentStatus: paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid',
         deliveryCity: formData.city,
         floorLevel: formData.floorLevel,
+        floorDeliveryFee,
       },
     );
-    recordedOrderRef.current = true;
     if (session?.email) {
       try {
         await saveProfile({
@@ -591,6 +591,7 @@ export default function Checkout() {
     if (isConfigured) {
       void recordSubmittedOrder('whatsapp')
         .then(() => {
+          openWhatsAppLink(whatsappLink);
           setOrderRecordNotice(isRTL ? 'تم تأكيد طلبك بنجاح.' : 'Your order was confirmed successfully.');
           confirmSubmittedOrder('whatsapp');
           if (submittedPayload.email?.trim()) {
@@ -610,8 +611,8 @@ export default function Checkout() {
           console.error('Unable to record the submitted website order.', error);
           setOrderRecordNotice(
             isRTL
-              ? 'تم فتح واتساب، لكن تعذر تأكيد الطلب على الموقع. راجع خدمة العملاء قبل المحاولة مجددًا.'
-              : 'WhatsApp opened, but your order could not be confirmed on the website. Please contact customer service before trying again.',
+              ? 'تعذر تأكيد بيانات وإجمالي الطلب. لم نفتح واتساب. راجع المتجر قبل إعادة الإرسال.'
+              : 'Order details and total could not be confirmed. WhatsApp was not opened. Contact the store before resubmitting.',
           );
         })
         .finally(() => {
@@ -623,12 +624,11 @@ export default function Checkout() {
       submissionInFlightRef.current = false;
       setOrderRecordNotice(
         isRTL
-          ? 'تم فتح واتساب، لكن تعذر تأكيد الطلب على الموقع. راجع خدمة العملاء قبل المحاولة مجددًا.'
-          : 'WhatsApp opened, but your order could not be confirmed on the website. Please contact customer service before trying again.',
+          ? 'تعذر الاتصال بالمتجر لتأكيد الطلب. حاول مرة أخرى لاحقًا.'
+          : 'Unable to connect to the store to confirm the order. Please retry later.',
       );
     }
 
-    openWhatsAppLink(whatsappLink);
   };
 
   const handleEmailOrder = async () => {
@@ -648,6 +648,7 @@ export default function Checkout() {
     setOrderRecordNotice('');
 
     try {
+      await recordSubmittedOrder('email');
       if (!orderEmailSentRef.current) {
         const emailResult = await sendOrderEmail(buildCurrentOrderPayload());
         customerEmailSentRef.current = emailResult.customerConfirmationSent;
@@ -668,7 +669,6 @@ export default function Checkout() {
             : 'Your order was confirmed and sent successfully.',
       );
 
-      await recordSubmittedOrder('email');
       confirmSubmittedOrder('email');
     } catch (error) {
       console.error('Unable to send the order with EmailJS.', error);
